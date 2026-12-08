@@ -30,6 +30,7 @@ struct PlacesView: View {
                     Section("Routes not in a place yet") { ForEach(loose) { RouteRow(route: $0) } }
                 }
             }
+            .scrollContentBackground(.hidden).background(Brand.page)
             .navigationTitle("Places")
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { newName = ""; adding = true } label: { Label("Add place", systemImage: "plus") } } }
             .alert("New place", isPresented: $adding) {
@@ -215,6 +216,7 @@ struct ToolsView: View {
                     Picker("Show sizes in", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.name).tag($0) } }
                 }
             }
+            .scrollContentBackground(.hidden).background(Brand.page)
             .navigationTitle("Tools")
             .fullScreenCover(isPresented: $measuring) { MeasureView(labels: ["Length"]) { v in last = v.first } }
         }

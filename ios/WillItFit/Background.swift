@@ -71,6 +71,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         BackgroundWaiter.shared.wake()
+        // screen titles in the same rounded, heavy lettering as the logo
+        if let d = UIFont.systemFont(ofSize: 34, weight: .heavy).fontDescriptor.withDesign(.rounded) {
+            UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont(descriptor: d, size: 34), .foregroundColor: UIColor(Brand.teal)]
+        }
         return true
     }
 

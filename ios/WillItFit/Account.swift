@@ -86,8 +86,8 @@ struct OnboardingView: View {
                 if step == 0 {
                     VStack(spacing: 22) {
                         Spacer()
-                        Image("LogoMark").resizable().scaledToFit().frame(width: 120, height: 120)
-                        Wordmark(size: 34)
+                        Image("LogoMark").resizable().scaledToFit().frame(width: 150, height: 150)
+                        Wordmark(size: 40)
                         Text("Find out whether it will get through the door before you carry it.").font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 12) {
                             Label("Add the item from a shop screenshot", systemImage: "photo.on.rectangle")
