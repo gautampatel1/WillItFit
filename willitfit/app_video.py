@@ -89,6 +89,9 @@ def set_scale(sid: str, view: int, p1, p2, true_cm: float) -> dict:
 def scale_for(sid: str):
     """Scale to use: the user's known length if set, else automatic from door heads, else 1."""
     d = _dir(sid)
+    if (d / "capture.json").exists():      # filmed in the phone app: the phone measured true size itself
+        return 1.0, {"method": "phone", "confidence": "high", "scale_doubt": 0.01, "warnings": [], "checks": [],
+                     "detail": "measured by the phone itself while filming (motion tracking and depth sensor)"}
     if (d / "scale.json").exists():
         j = json.loads((d / "scale.json").read_text())
         return j["scale"], {"method": "known length", "detail": f"a known length of {j['true_cm']} cm", "scale_doubt": 0.01}
