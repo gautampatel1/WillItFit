@@ -202,6 +202,7 @@ struct HomeView: View {
             .navigationDestination(isPresented: $previewStyle) { if UserDefaults.standard.bool(forKey: "showHowTo") { HowToView() } else { StyleGuideView() } }
             .task {
                 if UserDefaults.standard.bool(forKey: "showResult") { previewResult = true }
+                if UserDefaults.standard.bool(forKey: "autoCheck"), let it = item, let rt = route { await uploader.check(item: it, route: rt, store: store, server: server) }
                 if UserDefaults.standard.bool(forKey: "showStyle") || UserDefaults.standard.bool(forKey: "showHowTo") { previewStyle = true }
             }
             #endif
