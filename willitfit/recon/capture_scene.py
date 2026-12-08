@@ -15,6 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+VERSION = 3              # raise whenever the settings or method below change, so saved scenes are rebuilt
 GRID = 2                 # the depth map (256 x 192) is enlarged this many times, and the picture shrunk to match
 MAX_DEPTH_M = 2.2        # depth from further away than this smears into doorways (tested on two walks through the same door, 8 Dec)
 CARVE = True             # remove points that other frames looked straight through: a door leaf pushed open during the walk, and far-range smear
@@ -78,8 +79,12 @@ def carve(pts, val, own, sees, Ks, Ts, far_m=1.3, votes=2, step=2, cell_m=0.025)
     return round(gone / max(1, before) * 100, 1)
 
 
-def build(capture_dir):
-    d = Path(capture_dir); meta = json.loads((d / "meta.json").read_text()); F = meta["frames"]
+def build(capture_dir, reuse=False):
+    d = Path(capture_dir)
+    if reuse and (d / "scene.npz").exists() and (d / "capture.json").exists():          # the same walk checked for another item: the scene has not changed
+        info = json.loads((d / "capture.json").read_text())
+        if info.get("builder") == VERSION: return info
+    meta = json.loads((d / "meta.json").read_text()); F = meta["frames"]
     if not meta.get("has_depth") or not F or "depth_file" not in F[0]: raise ValueError("this walk has no depth; phones without a depth sensor are not handled yet")
     k = quarter_turns(np.array(F[len(F) // 2]["pose"], float).reshape(4, 4)); flip = np.diag([1, -1, -1, 1.0])
     pts, val, imgs, Ks, Ts, names, conf_all, own, sees = [], [], [], [], [], [], [], [], []
@@ -113,7 +118,7 @@ def build(capture_dir):
     out = dict(pts3d=np.stack(pts).astype(np.float32), valid=np.stack(val), see=np.stack(sees), conf=np.stack(conf_all).astype(np.float16), images=np.stack(imgs), intrinsics=np.stack(Ks).astype(np.float32),
                poses=np.stack(Ts).astype(np.float32), names=np.array(names), metric_scaling_factor=np.ones(len(names), np.float32))
     np.savez_compressed(d / "scene.npz", **out)
-    P = out["poses"][:, :3, 3]; info = {"source": "phone app", "device": meta.get("device"), "system": meta.get("system"), "frames": len(names), "quarter_turns": int(k), "grid": [int(out["images"].shape[2]), int(out["images"].shape[1])],
+    P = out["poses"][:, :3, 3]; info = {"source": "phone app", "builder": VERSION, "device": meta.get("device"), "system": meta.get("system"), "frames": len(names), "quarter_turns": int(k), "grid": [int(out["images"].shape[2]), int(out["images"].shape[1])],
                                         "walked_m": round(float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum()) / 100, 2), "seconds": round(F[-1]["time"] - F[0]["time"], 1),
                                         "valid_share_pct": round(float(out["valid"].mean()) * 100, 1), "carved_share_pct": removed, "product": meta.get("product")}
     (d / "capture.json").write_text(json.dumps(info, indent=1)); return info

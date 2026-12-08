@@ -32,18 +32,21 @@ def _work(cid, product=None):
     d = _dir(cid)
     try:
         _say(cid, state="working", step="Building the 3D scene from the phone's depth")
-        info = cs.build(d); p = product or info.get("product") or {}
+        old = (d / "scene.npz").stat().st_mtime if (d / "scene.npz").exists() else 0
+        info = cs.build(d, reuse=True)
+        if (d / "scene.npz").stat().st_mtime != old:
+            with av._lock: av._map_cache.pop(f"captures/{cid}", None)
+        p = product or info.get("product") or {}
         dims = [float(p.get("width_cm") or 0), float(p.get("depth_cm") or 0), float(p.get("height_cm") or 0)]
         if min(dims) <= 0:
             _say(cid, state="needs_size", step="Enter the item's width, depth and height, then check again"); return
         _say(cid, state="working", step="Checking the route for your item")
-        with av._lock: av._map_cache.pop(f"captures/{cid}", None)
         c = av.check(f"captures/{cid}", dims, p.get("name") or "Your item", True)
-        pics = []
-        if c.get("map_jpg"): (d / "map.jpg").write_bytes(base64.b64decode(c["map_jpg"]))
+        pics = []; tag = "".join(ch for ch in str(p.get("item_id") or "") if ch.isalnum())[:40]; pre = (tag + "_") if tag else ""      # pictures are kept per item, so one walk can hold several answers
+        if c.get("map_jpg"): (d / f"{pre}map.jpg").write_bytes(base64.b64decode(c["map_jpg"]))
         for i, w in enumerate(c.get("walk") or []):
             if w.get("jpg"):
-                (d / f"walk_{i}.jpg").write_bytes(base64.b64decode(w["jpg"])); pics.append({"name": f"walk_{i}.jpg", "tight": bool(w.get("tight")), "title": w.get("title") or ""})
+                (d / f"{pre}walk_{i}.jpg").write_bytes(base64.b64decode(w["jpg"])); pics.append({"name": f"{pre}walk_{i}.jpg", "tight": bool(w.get("tight")), "title": w.get("title") or ""})
         m = float(c["margin"]); v = c["verdict"]; item = p.get("name") or "Your item"
         if v == "bad_video": detail = "This walk could not be judged. " + " ".join(c.get("capture_warnings") or [])[:400]
         elif m >= 0: detail = f"{item}: about {m:.0f} cm to spare at the tightest spot."
@@ -51,8 +54,8 @@ def _work(cid, product=None):
         res = {"verdict": v, "headline": HEADLINE.get(v, v), "detail": detail, "room_to_spare_cm": round(m, 1), "doubt_cm": c.get("doubt_cm"),
                "confidence_pct": None if v == "bad_video" else round(float(c.get("p_fit") or 0) * 100), "carry": c.get("carry"), "route_m": c.get("route_m"),
                "steps": [{"at_m": s["at_m"], "text": s["text"], "tight": bool(s.get("tight"))} for s in c.get("steps") or []],
-               "doorways": c.get("door_list") or [], "warnings": c.get("capture_warnings") or [], "pictures": pics, "map": "map.jpg" if (d / "map.jpg").exists() else None,
-               "item": {"name": item, "width_cm": dims[0], "depth_cm": dims[1], "height_cm": dims[2]}, "walked_m": info.get("walked_m"), "frames": info.get("frames")}
+               "doorways": c.get("door_list") or [], "warnings": c.get("capture_warnings") or [], "pictures": pics, "map": f"{pre}map.jpg" if (d / f"{pre}map.jpg").exists() else None,
+               "item": {"id": tag or None, "name": item, "width_cm": dims[0], "depth_cm": dims[1], "height_cm": dims[2]}, "walked_m": info.get("walked_m"), "frames": info.get("frames")}
         (d / "result.json").write_text(json.dumps(res, indent=1)); _say(cid, state="done", step="Done")
         try:          # after the answer is out: compare the phone's own 3D model with the depth map, for our own testing (mesh_check.json)
             from .recon import mesh_scene

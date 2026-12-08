@@ -1,0 +1,4 @@
+{"items":[{"id":"a1","name":"Dresser","w":160,"d":50,"h":96},{"id":"a2","name":"Three-seat sofa","w":208,"d":89,"h":84},{"id":"a3","name":"Fridge","w":91,"d":74,"h":178}],
+"places":[{"id":"p1","name":"New apartment","openings":[{"id":"o1","name":"Front door","width":86.4,"height":203.2},{"id":"o2","name":"Bedroom door","width":71.1,"height":203.2}]},{"id":"p2","name":"Current home","openings":[]}],
+"routes":{"cap_20261208_011758":{"name":"Front door to bedroom","placeId":"p1","uploaded":true}},
+"results":{"cap_20261208_011758|a1":{"verdict":"fits","headline":"It fits","detail":"Dresser: about 8 cm to spare at the tightest spot.","room_to_spare_cm":7.9,"confidence_pct":100,"carry":"stood on end","steps":[],"pictures":[],"warnings":[],"route_m":7.4}}}

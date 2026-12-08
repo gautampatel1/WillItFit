@@ -183,7 +183,9 @@ class Handler(BaseHTTPRequestHandler):
                     dst.parent.mkdir(parents=True, exist_ok=True); dst.write_bytes(body); return self._send(200, {"ok": True, "bytes": len(body)})
                 if u.path == "/api/capture/done":
                     from . import capture_api
-                    root.mkdir(parents=True, exist_ok=True); (root / "received.txt").write_text("complete"); return self._send(200, capture_api.start(cid))
+                    root.mkdir(parents=True, exist_ok=True); (root / "received.txt").write_text("complete")
+                    if q.get("hold"): return self._send(200, {"ok": True, "held": True})      # the app will ask for a check itself, with the item it has chosen
+                    return self._send(200, capture_api.start(cid))
                 if u.path == "/api/capture/check":          # same walk, a different item: body is {"name", "width_cm", "depth_cm", "height_cm"}
                     from . import capture_api
                     return self._send(200, capture_api.start(cid, json.loads(body or b"{}")))

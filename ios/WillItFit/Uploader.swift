@@ -1,8 +1,9 @@
 import Foundation
 
-struct FitResult: Decodable {
-    struct Step: Decodable, Identifiable { let at_m: Double; let text: String; let tight: Bool; var id: String { "\(at_m)-\(text)" } }
-    struct Pic: Decodable, Identifiable { let name: String; let tight: Bool; let title: String; var id: String { name } }
+struct FitResult: Codable {
+    struct Step: Codable, Identifiable { let at_m: Double; let text: String; let tight: Bool; var id: String { "\(at_m)-\(text)" } }
+    struct Pic: Codable, Identifiable { let name: String; let tight: Bool; let title: String; var id: String { name } }
+    struct ItemInfo: Codable { let id: String?; let name: String? }
     let verdict: String
     let headline: String
     let detail: String
@@ -13,6 +14,8 @@ struct FitResult: Decodable {
     let pictures: [Pic]
     let map: String?
     let warnings: [String]
+    let item: ItemInfo?
+    let route_m: Double?
 }
 
 struct StatusReply: Decodable {
@@ -21,11 +24,10 @@ struct StatusReply: Decodable {
     let result: FitResult?
 }
 
-/// Sends one saved walk, file by file, to the WillItFit program on the computer, then waits for the answer.
+/// Sends a filmed route to the WillItFit program on the computer and asks whether an item fits along it.
 @MainActor
 final class Uploader: ObservableObject {
-    @Published var status: [String: String] = [:]          // walk name -> what is happening
-    @Published var results: [String: FitResult] = [:]
+    @Published var status: [String: String] = [:]          // route -> what is happening
     @Published var busy: Set<String> = []
 
     nonisolated static func filesIn(_ dir: URL) -> [URL] {
@@ -45,57 +47,75 @@ final class Uploader: ObservableObject {
         return comps?.url
     }
 
-    func send(capture dir: URL, to server: String) async {
-        let name = dir.lastPathComponent
-        if busy.contains(name) { return }
+    /// Check one item along one route. Sends the route first if the computer does not have it yet.
+    @discardableResult
+    func check(item: Item, route: SavedCapture, store: Store, server: String) async -> FitResult? {
+        let name = route.id
+        if busy.contains(name) { return nil }
         busy.insert(name); defer { busy.remove(name) }
-        let files = Self.filesIn(dir)
-        if files.isEmpty { status[name] = "Nothing to send"; return }
-        let root = dir.path.hasSuffix("/") ? dir.path : dir.path + "/"
+        guard item.hasSize else { status[name] = "Enter the item's size first"; return nil }
+        if store.lib.routes[name]?.uploaded != true {
+            guard await upload(route, server: server) else { return nil }
+            store.lib.routes[name]?.uploaded = true
+        }
+        let asked0 = await ask(name, item, server)
+        if asked0 < 0 { store.lib.routes[name]?.uploaded = false; status[name] = "The computer does not have this route any more. Check again to resend it." }
+        guard asked0 > 0 else { return nil }
+        status[name] = "Working it out for \(item.title)"
+        guard let url = Self.url(server, "/api/capture/status", ["id": name]) else { return nil }
+        var asked = 1
+        for _ in 0..<240 {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard let (data, _) = try? await URLSession.shared.data(from: url), let s = try? JSONDecoder().decode(StatusReply.self, from: data) else { continue }
+            switch s.state {
+            case "done":
+                if let r = s.result, r.item?.id == item.id {
+                    store.lib.results["\(name)|\(item.id)"] = r; status[name] = nil; return r
+                }
+                if asked < 3 { asked += 1; _ = await ask(name, item, server) }          // the computer had just finished another item: ask again
+                else { status[name] = "The answer could not be read"; return nil }
+            case "error": status[name] = "Problem: \(s.step ?? "unknown")"; return nil
+            case "unknown":                                                              // the computer no longer has this route
+                store.lib.routes[name]?.uploaded = false; status[name] = "The computer lost this route. Check again to resend it."; return nil
+            default: status[name] = (s.step ?? "Working it out") + " · \(item.title)"
+            }
+        }
+        status[name] = "Still working after several minutes. Try again."; return nil
+    }
+
+    /// Every item along one route, one after another.
+    func checkAll(items: [Item], route: SavedCapture, store: Store, server: String) async {
+        for it in items where it.hasSize { await check(item: it, route: route, store: store, server: server) }
+    }
+
+    /// 1 = asked, 0 = could not reach the computer, -1 = the computer does not have the route
+    private func ask(_ name: String, _ item: Item, _ server: String) async -> Int {
+        guard let url = Self.url(server, "/api/capture/check", ["id": name]) else { status[name] = "The computer's address is not valid"; return 0 }
+        var req = URLRequest(url: url); req.httpMethod = "POST"; req.httpBody = try? JSONSerialization.data(withJSONObject: item.product); req.timeoutInterval = 20
+        do {
+            let (data, _) = try await URLSession.shared.data(for: req)
+            if let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], o["error"] != nil { return -1 }
+            return 1
+        } catch { status[name] = "Could not reach the computer: \(error.localizedDescription)"; return 0 }
+    }
+
+    private func upload(_ route: SavedCapture, server: String) async -> Bool {
+        let name = route.id; let files = Self.filesIn(route.url)
+        if files.isEmpty { status[name] = "Nothing to send"; return false }
+        let root = route.url.path.hasSuffix("/") ? route.url.path : route.url.path + "/"
         for (i, f) in files.enumerated() {
             let rel = String(f.path.dropFirst(root.count))
-            guard let url = Self.url(server, "/api/capture/upload", ["id": name, "path": rel]) else { status[name] = "The computer's address is not valid"; return }
+            guard let url = Self.url(server, "/api/capture/upload", ["id": name, "path": rel]) else { status[name] = "The computer's address is not valid"; return false }
             var req = URLRequest(url: url); req.httpMethod = "POST"; req.timeoutInterval = 60
             req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
             do {
                 let (_, resp) = try await URLSession.shared.upload(for: req, fromFile: f)
-                if let h = resp as? HTTPURLResponse, h.statusCode != 200 { status[name] = "The computer answered \(h.statusCode)"; return }
-            } catch {
-                status[name] = "Could not reach the computer: \(error.localizedDescription)"; return
-            }
-            if i % 5 == 0 { status[name] = "Sending \(i + 1) of \(files.count)" }
+                if let h = resp as? HTTPURLResponse, h.statusCode != 200 { status[name] = "The computer answered \(h.statusCode)"; return false }
+            } catch { status[name] = "Could not reach the computer: \(error.localizedDescription)"; return false }
+            if i % 5 == 0 { status[name] = "Sending the route: \(Int(Double(i + 1) / Double(files.count) * 100))%" }
         }
-        if let url = Self.url(server, "/api/capture/done", ["id": name]) {
-            var req = URLRequest(url: url); req.httpMethod = "POST"; _ = try? await URLSession.shared.data(for: req)
-        }
-        await waitForAnswer(name: name, server: server)
-    }
-
-    /// Ask the computer to check a walk it already has, for a different item.
-    func recheck(name: String, server: String, product: [String: Any]) async {
-        if busy.contains(name) { return }
-        busy.insert(name); defer { busy.remove(name) }
-        guard let url = Self.url(server, "/api/capture/check", ["id": name]) else { return }
-        var req = URLRequest(url: url); req.httpMethod = "POST"; req.httpBody = try? JSONSerialization.data(withJSONObject: product)
-        _ = try? await URLSession.shared.data(for: req)
-        await waitForAnswer(name: name, server: server)
-    }
-
-    private func waitForAnswer(name: String, server: String) async {
-        status[name] = "Working it out"
-        guard let url = Self.url(server, "/api/capture/status", ["id": name]) else { return }
-        for _ in 0..<200 {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard let (data, _) = try? await URLSession.shared.data(from: url), let s = try? JSONDecoder().decode(StatusReply.self, from: data) else { continue }
-            switch s.state {
-            case "done":
-                if let r = s.result { results[name] = r; status[name] = r.headline } else { status[name] = "Done, but the answer could not be read" }
-                return
-            case "error": status[name] = "Problem: \(s.step ?? "unknown")"; return
-            case "needs_size": status[name] = "Enter the item's width, depth and height, then check again"; return
-            default: status[name] = s.step ?? "Working it out"
-            }
-        }
-        status[name] = "Still working after several minutes. Try again."
+        guard let url = Self.url(server, "/api/capture/done", ["id": name, "hold": "1"]) else { return false }
+        var req = URLRequest(url: url); req.httpMethod = "POST"
+        return (try? await URLSession.shared.data(for: req)) != nil
     }
 }
