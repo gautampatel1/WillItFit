@@ -404,7 +404,7 @@ def walk(scene_dir, m, marks, spot, foot, up_dim, verdict, margin, start, goal, 
         if near: host = min(near, key=lambda x: (x["kind"] != "doorway", abs(x["at"] - sp_at)))
         else:
             host = dict(kind="spot", x=spot["x"], y=spot["y"], at=sp_at, title="Tightest spot"); stops.append(host); stops.sort(key=lambda x: x["at"])
-    room = ("about %.0f cm to spare" % margin) if margin >= 1 else ("less than 1 cm to spare" if margin >= 0 else "about %.0f cm too big" % -margin)
+    room = ("about %.0f cm to spare each side" % margin) if margin >= 1 else ("less than 1 cm to spare" if margin >= 0 else "about %.0f cm too big each side" % -margin)
     # 1. a frame for every stop
     for st in stops:
         at = st["at"]; st["tight"] = st is host; st["corners"] = None; face = None

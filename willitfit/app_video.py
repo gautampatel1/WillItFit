@@ -296,7 +296,9 @@ def check(sid: str, dims, label="Item", carriers=True, scale_override=None, kind
     p = float(norm.cdf(mg / sigma))
     verdict = "fits" if p >= 0.9 else "no" if p <= 0.1 else "unsure"
     g_spot = min(raw_side, head)        # the tight spot is located on the first reconstruction, which the pictures are drawn from
-    spot = sp.tight_spot(m, foot, up_dim, grow=0.0 if g_spot < 0 else (g_spot + 2.0 if g_spot < 23.9 else 26.0))
+    # an item that does not fit is shown at the place that decides the answer (the narrowest for it), not merely the first place it sticks;
+    # only when it is too big by more than can be measured (-12) is it shown where it first gets stuck
+    spot = sp.tight_spot(m, foot, up_dim, grow=(g_spot + 2.0 if g_spot > -11.9 else 0.0) if g_spot < 0 else (g_spot + 2.0 if g_spot < 23.9 else 26.0))
     # is the tight spot at a doorway? then taking the door off its hinges is worth mentioning
     door_hint = False
     try:

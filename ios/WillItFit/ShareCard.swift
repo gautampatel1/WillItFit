@@ -32,7 +32,7 @@ struct ShareCardView: View {
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(colour, lineWidth: 2)).clipShape(RoundedRectangle(cornerRadius: 14))
             HStack(spacing: 18) {
                 if let c = result.confidence_pct { fact("\(Int(c))%", "chance it fits") }
-                if let m = result.room_to_spare_cm { fact(unit.text(abs(m)), m >= 0 ? "to spare" : "too big") }
+                if let m = result.room_to_spare_cm { fact(unit.text(abs(m)), m >= 0 ? "to spare each side" : "too big each side") }
                 if let c = result.carry, !c.isEmpty { fact(c, "how to carry it") }
             }
             let places = result.steps.filter { $0.text.contains(" cm") }

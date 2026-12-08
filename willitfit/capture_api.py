@@ -49,8 +49,11 @@ def _work(cid, product=None):
                 (d / f"{pre}walk_{i}.jpg").write_bytes(base64.b64decode(w["jpg"])); pics.append({"name": f"{pre}walk_{i}.jpg", "tight": bool(w.get("tight")), "title": w.get("title") or ""})
         m = float(c["margin"]); v = c["verdict"]; item = p.get("name") or "Your item"
         if v == "bad_video": detail = "This walk could not be judged. " + " ".join(c.get("capture_warnings") or [])[:400]
-        elif m >= 0: detail = f"{item}: about {m:.0f} cm to spare at the tightest spot."
-        else: detail = f"{item}: about {abs(m):.0f} cm too big at the tightest spot."
+        # room to spare is counted on EACH side of the item: 8 cm to spare means the gap is 16 cm wider than the item
+        elif m >= 23.9: detail = f"{item}: more than 24 cm to spare on each side, all the way."
+        elif m >= 0: detail = f"{item}: about {m:.0f} cm to spare on each side at the tightest spot."
+        elif m <= -11.9: detail = f"{item}: too big by more than 12 cm on each side. It is far from fitting this way in."
+        else: detail = f"{item}: too big by about {abs(m):.0f} cm on each side at the tightest spot. It would need to be about {2 * abs(m):.0f} cm narrower to pass."
         res = {"verdict": v, "headline": HEADLINE.get(v, v), "detail": detail, "room_to_spare_cm": round(m, 1), "doubt_cm": c.get("doubt_cm"),
                "confidence_pct": None if v == "bad_video" else round(float(c.get("p_fit") or 0) * 100), "carry": c.get("carry"), "route_m": c.get("route_m"),
                "steps": [{"at_m": s["at_m"], "text": s["text"], "tight": bool(s.get("tight"))} for s in c.get("steps") or []],

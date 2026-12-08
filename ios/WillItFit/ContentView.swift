@@ -41,6 +41,9 @@ struct HomeView: View {
     @State private var addingItem = false
     @State private var filming = false
     @State private var settings = false
+    @State private var measuring = false
+    @State private var lastMeasure: Double?
+    @AppStorage("tab") private var tab = 0
 
     private var item: Item? { store.item(pickedItem) }
     private var route: SavedCapture? { store.captures.first { $0.id == pickedRoute } }
@@ -54,7 +57,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 10) {
                     // the coloured header: logo, greeting and what the app is for
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
@@ -75,7 +78,7 @@ struct HomeView: View {
                             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous))
                     )
 
-                  VStack(spacing: 12) {
+                  VStack(spacing: 10) {
                     Card(title: nil) {
                         StepTitle(number: 1, title: "What are you moving?")
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -152,6 +155,48 @@ struct HomeView: View {
                         Button {} label: { Label("Check the fit", systemImage: "checkmark.seal.fill") }.buttonStyle(BigButton()).disabled(true)
                         Text(store.captures.isEmpty ? "Add an item, then film the way in." : "Choose an item and a route first.").font(.footnote).foregroundStyle(.secondary)
                     }
+
+                    // everything else the app does, one tap away
+                    HStack(spacing: 10) {
+                        Button { measuring = true } label: { QuickTile(icon: "ruler.fill", title: "Measure", note: lastMeasure.map { unit.text($0) } ?? "with the camera") }.buttonStyle(.plain)
+                        NavigationLink { TruckView() } label: { QuickTile(icon: "truck.box.fill", title: "Truck", note: "will it all fit?") }.buttonStyle(.plain)
+                        Button { tab = 2 } label: { QuickTile(icon: "house.fill", title: "Move-in", note: "plan a new home") }.buttonStyle(.plain)
+                        Button {
+                            if let rt = route { Task { await uploader.checkAll(items: store.lib.items, route: rt, store: store, server: server) } }
+                        } label: { QuickTile(icon: "checklist", title: "Check all", note: "every item") }
+                            .buttonStyle(.plain).disabled(route == nil || uploader.busy.contains(pickedRoute) || !store.lib.items.contains { $0.hasSize })
+                            .opacity(route == nil ? 0.5 : 1)
+                    }
+
+                    if !store.lib.history.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Recent answers").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(Brand.teal)
+                                Spacer()
+                                Button("See all") { tab = 4 }.font(.footnote.weight(.semibold)).tint(Brand.orange)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(store.lib.history.prefix(8)) { e in
+                                        NavigationLink { ResultView(server: server, walk: e.routeId, result: e.result, itemName: e.itemName, routeName: e.routeName) } label: {
+                                            HStack(spacing: 8) {
+                                                Image(systemName: Brand.symbol(e.result.verdict)).font(.title3).foregroundStyle(Brand.colour(e.result.verdict))
+                                                VStack(alignment: .leading, spacing: 1) {
+                                                    Text(e.itemName).font(.footnote.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                                    Text(e.routeName).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                                }
+                                            }
+                                            .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: 190, alignment: .leading)
+                                            .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Brand.colour(e.result.verdict).opacity(0.45), lineWidth: 1))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal, 1)
+                            }
+                        }
+                    }
                   }
                   .padding(.horizontal, 16).padding(.bottom, 20)
                 }
@@ -163,6 +208,7 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addingItem) { ItemEditor(item: Item()) { store.upsert($0); pickedItem = $0.id } }
             .sheet(isPresented: $settings) { SettingsView().environmentObject(store) }
+            .fullScreenCover(isPresented: $measuring) { MeasureView(labels: ["Length"]) { v in lastMeasure = v.first } }
             .fullScreenCover(isPresented: $filming) {
                 CaptureView(product: item?.product ?? [:]) {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { store.reloadCaptures(); if let newest = store.captures.first { pickedRoute = newest.id } }
@@ -171,6 +217,25 @@ struct HomeView: View {
             }
             .onAppear { store.reloadCaptures() }
         }
+    }
+}
+
+/// One of the small shortcut tiles on the home screen.
+struct QuickTile: View {
+    let icon: String
+    let title: String
+    let note: String
+    var body: some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(Brand.teal)
+                .frame(width: 34, height: 34).background(Brand.tealSoft).clipShape(Circle())
+            Text(title).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(.primary).lineLimit(1)
+            Text(note).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 8).padding(.horizontal, 4)
+        .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
     }
 }
 

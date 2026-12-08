@@ -29,7 +29,7 @@ struct ResultView: View {
 
                 HStack(spacing: 12) {
                     fact(result.confidence_pct.map { "\(Int($0))%" } ?? "—", "chance it fits")
-                    fact(result.room_to_spare_cm.map { unit.text(abs($0)) } ?? "—", (result.room_to_spare_cm ?? 0) >= 0 ? "to spare" : "too big")
+                    fact(result.room_to_spare_cm.map { unit.text(abs($0)) } ?? "—", (result.room_to_spare_cm ?? 0) >= 0 ? "to spare each side" : "too big each side")
                     if let m = result.route_m { fact(unit == .cm || unit == .m ? String(format: "%.1f m", m) : LengthUnit.ft.text(m * 100), "route") }
                 }
                 if let c = result.carry, !c.isEmpty { Label("Carry it \(c)", systemImage: "shippingbox").font(.subheadline.weight(.semibold)) }

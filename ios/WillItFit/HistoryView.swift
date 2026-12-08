@@ -35,7 +35,7 @@ struct HistoryView: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(e.itemName).font(.body.weight(.semibold))
                                         Text(e.routeName).font(.footnote).foregroundStyle(.secondary)
-                                        Text(e.result.headline + (e.result.room_to_spare_cm.map { " · " + unit.text(abs($0)) + ($0 >= 0 ? " to spare" : " too big") } ?? "")).font(.footnote).foregroundStyle(Brand.colour(e.result.verdict))
+                                        Text(e.result.headline + (e.result.room_to_spare_cm.map { " · " + unit.text(abs($0)) + ($0 >= 0 ? " to spare each side" : " too big each side") } ?? "")).font(.footnote).foregroundStyle(Brand.colour(e.result.verdict))
                                     }
                                     Spacer()
                                     Text(e.date, style: .time).font(.caption).foregroundStyle(.secondary)
