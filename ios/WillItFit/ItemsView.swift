@@ -89,6 +89,10 @@ struct ItemEditor: View {
                 }
                 Section("Name") { TextField("For example, Dresser", text: $item.name) }
                 Section {
+                    TextField("For example, 399", text: Binding(get: { item.price.map { LengthUnit.trim($0, 2) } ?? "" }, set: { item.price = Double($0.replacingOccurrences(of: ",", with: ".").filter { "0123456789.".contains($0) }) }))
+                        .keyboardType(.decimalPad)
+                } header: { Text("Price in dollars (optional)") } footer: { Text("Used only to show what a delivery that does not fit could cost you in restocking fees.") }
+                Section {
                     Picker("Units", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.short).tag($0) } }.pickerStyle(.segmented)
                     HStack(spacing: 10) {
                         LengthField(label: "Width", cm: $item.w, unit: unit)

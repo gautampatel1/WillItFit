@@ -41,9 +41,8 @@ struct HomeView: View {
     @State private var addingItem = false
     @State private var filming = false
     @State private var settings = false
-    @State private var measuring = false
-    @State private var lastMeasure: Double?
-    @AppStorage("tab") private var tab = 0
+    @State private var editItem: Item?
+    @AppStorage("tip") private var tip = 0
 
     private var item: Item? { store.item(pickedItem) }
     private var route: SavedCapture? { store.captures.first { $0.id == pickedRoute } }
@@ -156,47 +155,46 @@ struct HomeView: View {
                         Text(store.captures.isEmpty ? "Add an item, then film the way in." : "Choose an item and a route first.").font(.footnote).foregroundStyle(.secondary)
                     }
 
-                    // everything else the app does, one tap away
-                    HStack(spacing: 10) {
-                        Button { measuring = true } label: { QuickTile(icon: "ruler.fill", title: "Measure", note: lastMeasure.map { unit.text($0) } ?? "with the camera") }.buttonStyle(.plain)
-                        NavigationLink { TruckView() } label: { QuickTile(icon: "truck.box.fill", title: "Truck", note: "will it all fit?") }.buttonStyle(.plain)
-                        Button { tab = 2 } label: { QuickTile(icon: "house.fill", title: "Move-in", note: "plan a new home") }.buttonStyle(.plain)
-                        Button {
-                            if let rt = route { Task { await uploader.checkAll(items: store.lib.items, route: rt, store: store, server: server) } }
-                        } label: { QuickTile(icon: "checklist", title: "Check all", note: "every item") }
-                            .buttonStyle(.plain).disabled(route == nil || uploader.busy.contains(pickedRoute) || !store.lib.items.contains { $0.hasSize })
-                            .opacity(route == nil ? 0.5 : 1)
-                    }
-
-                    if !store.lib.history.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("Recent answers").font(.system(.subheadline, design: .rounded).weight(.bold)).foregroundStyle(Brand.teal)
-                                Spacer()
-                                Button("See all") { tab = 4 }.font(.footnote.weight(.semibold)).tint(Brand.orange)
-                            }
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
-                                    ForEach(store.lib.history.prefix(8)) { e in
-                                        NavigationLink { ResultView(server: server, walk: e.routeId, result: e.result, itemName: e.itemName, routeName: e.routeName) } label: {
-                                            HStack(spacing: 8) {
-                                                Image(systemName: Brand.symbol(e.result.verdict)).font(.title3).foregroundStyle(Brand.colour(e.result.verdict))
-                                                VStack(alignment: .leading, spacing: 1) {
-                                                    Text(e.itemName).font(.footnote.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                                                    Text(e.routeName).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                                                }
-                                            }
-                                            .padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: 190, alignment: .leading)
-                                            .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Brand.colour(e.result.verdict).opacity(0.45), lineWidth: 1))
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                                .padding(.horizontal, 1)
+                    // what this route can take, and what is at stake for this item
+                    HStack(alignment: .top, spacing: 10) {
+                        InsightCard(icon: "arrow.left.and.right", title: "This route's limit") {
+                            if let lim = Advice.routeLimit(store.lib.results, route: pickedRoute) {
+                                Text(unit.text(lim.0)).font(.system(.title2, design: .rounded).weight(.heavy)).foregroundStyle(Brand.teal)
+                                Text("is the narrowest point (\(lim.1.lowercased())). Shop for things slimmer than this.").font(.caption2).foregroundStyle(.secondary)
+                            } else {
+                                Text("Not known yet").font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(.secondary)
+                                Text("Check one item on a route and its narrowest point shows here.").font(.caption2).foregroundStyle(.secondary)
                             }
                         }
+                        Button { if let it = item { editItem = it } else { addingItem = true } } label: {
+                            InsightCard(icon: "dollarsign.circle.fill", title: "If it does not fit") {
+                                if let it = item, let p = it.price, p > 0 {
+                                    Text("$\(Int((p * Advice.feeLow).rounded()))–$\(Int((p * Advice.feeHigh).rounded()))").font(.system(.title2, design: .rounded).weight(.heavy)).foregroundStyle(Brand.orange)
+                                    Text("is the usual restocking fee on a $\(Int(p.rounded())) item, before delivery charges.").font(.caption2).foregroundStyle(.secondary)
+                                } else {
+                                    Text("Add the price").font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(Brand.orange)
+                                    Text("to see what a failed delivery usually costs in restocking fees.").font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
+
+                    Button { withAnimation { tip = (tip + 1) % Advice.tips.count } } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: Advice.tips[tip % Advice.tips.count].0).font(.system(size: 15, weight: .semibold)).foregroundStyle(Brand.onOrange)
+                                .frame(width: 30, height: 30).background(Brand.orange).clipShape(Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Movers' tip \(tip % Advice.tips.count + 1) of \(Advice.tips.count)").font(.caption2.weight(.bold)).foregroundStyle(Brand.teal)
+                                Text(Advice.tips[tip % Advice.tips.count].1).font(.caption).foregroundStyle(.primary).multilineTextAlignment(.leading).lineLimit(3)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.right.circle").foregroundStyle(.secondary)
+                        }
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Brand.tealSoft).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                   }
                   .padding(.horizontal, 16).padding(.bottom, 20)
                 }
@@ -208,7 +206,7 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addingItem) { ItemEditor(item: Item()) { store.upsert($0); pickedItem = $0.id } }
             .sheet(isPresented: $settings) { SettingsView().environmentObject(store) }
-            .fullScreenCover(isPresented: $measuring) { MeasureView(labels: ["Length"]) { v in lastMeasure = v.first } }
+            .sheet(item: $editItem) { it in ItemEditor(item: it) { store.upsert($0) } }
             .fullScreenCover(isPresented: $filming) {
                 CaptureView(product: item?.product ?? [:]) {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { store.reloadCaptures(); if let newest = store.captures.first { pickedRoute = newest.id } }
@@ -220,19 +218,17 @@ struct HomeView: View {
     }
 }
 
-/// One of the small shortcut tiles on the home screen.
-struct QuickTile: View {
+/// A small card on the home screen that tells the person one useful thing.
+struct InsightCard<Content: View>: View {
     let icon: String
     let title: String
-    let note: String
+    @ViewBuilder var content: Content
     var body: some View {
-        VStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(Brand.teal)
-                .frame(width: 34, height: 34).background(Brand.tealSoft).clipShape(Circle())
-            Text(title).font(.system(.footnote, design: .rounded).weight(.bold)).foregroundStyle(.primary).lineLimit(1)
-            Text(note).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: icon).font(.system(.caption, design: .rounded).weight(.bold)).foregroundStyle(Brand.teal).lineLimit(1)
+            content
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 8).padding(.horizontal, 4)
+        .padding(12).frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
         .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
         .shadow(color: .black.opacity(0.05), radius: 8, y: 3)

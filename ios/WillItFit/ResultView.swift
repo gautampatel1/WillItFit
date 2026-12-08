@@ -50,6 +50,14 @@ struct ResultView: View {
                         }
                     }
                 }
+                if result.verdict == "no" || result.verdict == "unsure" {
+                    Card(title: "Ways to gain room") {
+                        ForEach(Array(Advice.tips.prefix(5).enumerated()), id: \.offset) { _, t in
+                            Label { Text(t.1).font(.footnote) } icon: { Image(systemName: t.0).foregroundStyle(Brand.orange) }
+                        }
+                        Text("General moving advice, not measured for your door. Check again after any change.").font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
                 if !result.pictures.isEmpty {
                     Card(title: "Your route, in your own pictures") { ForEach(result.pictures.sorted { $0.tight && !$1.tight }) { p in picture(p.name) } }
                 }

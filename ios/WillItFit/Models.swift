@@ -8,6 +8,7 @@ struct Item: Codable, Identifiable, Equatable {
     var d: Double = 0
     var h: Double = 0
     var photo: String?         // file name under Documents/photos
+    var price: Double?         // what it costs, in dollars (optional): used to show what a failed delivery could cost
 
     var hasSize: Bool { w > 0 && d > 0 && h > 0 }
     var title: String { name.isEmpty ? "Unnamed item" : name }
@@ -182,6 +183,38 @@ final class Store: ObservableObject {
     static func photo(_ name: String?) -> UIImage? {
         guard let name = name else { return nil }
         return UIImage(contentsOfFile: photos.appendingPathComponent(name).path)
+    }
+}
+
+// MARK: advice
+
+enum Advice {
+    /// Restocking fees on returned furniture are typically 10 to 20 percent of the price (Consumer Reports); some stores charge 25.
+    static let feeLow = 0.10, feeHigh = 0.20
+
+    /// What movers do to gain room at a tight door, in the order worth trying.
+    static let tips: [(String, String)] = [
+        ("arrow.up.left.and.arrow.down.right", "For a sofa, the number that matters at a door is its diagonal depth, not its depth. Ask the shop for it if the listing leaves it out."),
+        ("door.left.hand.open", "Take the door off: tap the hinge pins up and out with a screwdriver, then lift the door away."),
+        ("ruler", "Unscrewing the hinge plates and prying off the door-stop strip gains close to another inch of width."),
+        ("sofa.fill", "Take off legs and cushions before you carry. Legs alone can save several inches."),
+        ("arrow.triangle.turn.up.right.diamond.fill", "Stand a sofa on end, hook the top through the doorway first, then pivot the rest around the frame."),
+        ("dollarsign.circle", "Check the shop's restocking fee before you buy. If it will not fit, that fee and the delivery charge are usually yours to pay."),
+        ("building.2.fill", "In an apartment building, book the lift and measure it too, including its diagonal."),
+    ]
+
+    /// The narrowest place found on a route, from the answers already worked out for it.
+    static func routeLimit(_ results: [String: FitResult], route: String) -> (Double, String)? {
+        guard let re = try? NSRegularExpression(pattern: "^(.*?),? about (\\d+(?:\\.\\d+)?) cm") else { return nil }
+        var best: (Double, String)?
+        for (k, r) in results where k.hasPrefix(route + "|") {
+            for s in r.steps {
+                let ns = s.text as NSString
+                guard let m = re.firstMatch(in: s.text, range: NSRange(location: 0, length: ns.length)), let w = Double(ns.substring(with: m.range(at: 2))) else { continue }
+                if best == nil || w < best!.0 { best = (w, ns.substring(with: m.range(at: 1))) }
+            }
+        }
+        return best
     }
 }
 
