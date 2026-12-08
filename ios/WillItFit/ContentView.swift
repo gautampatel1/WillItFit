@@ -22,7 +22,7 @@ struct ContentView: View {
         #if DEBUG
         .task {          // for our own preview script: save the shareable picture of the newest answer next to the library
             if UserDefaults.standard.bool(forKey: "shareTest"), let e = store.lib.history.first,
-               let u = await ShareCard.make(e.result, itemName: e.itemName, routeName: e.routeName, unit: .cm, server: "http://127.0.0.1:1", walk: e.routeId) {
+               let u = await ShareCard.make(e.result, itemName: e.itemName, routeName: e.routeName, unit: .cm, server: UserDefaults.standard.string(forKey: "server") ?? "", walk: e.routeId) {
                 let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("sharetest.jpg")
                 try? FileManager.default.removeItem(at: out); try? FileManager.default.copyItem(at: u, to: out)
             }

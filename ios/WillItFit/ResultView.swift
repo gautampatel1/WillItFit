@@ -11,15 +11,7 @@ struct ResultView: View {
 
     private var colour: Color { Brand.colour(result.verdict) }
 
-    private func picture(_ name: String) -> some View {
-        AsyncImage(url: Uploader.url(server, "/api/capture/file", ["id": walk, "name": name])) { phase in
-            switch phase {
-            case .success(let img): img.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
-            case .failure: Text("This picture is on the computer, which cannot be reached right now.").font(.footnote).foregroundStyle(.secondary)
-            default: ProgressView().frame(maxWidth: .infinity, minHeight: 160)
-            }
-        }
-    }
+    private func picture(_ name: String) -> some View { ResultPicture(route: walk, name: name, server: server) }
 
     var body: some View {
         ScrollView {

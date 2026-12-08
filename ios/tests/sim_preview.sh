@@ -14,5 +14,16 @@ for T in 0 1 2 4 3; do
   xcrun simctl launch $SIM $BID -tab $T -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 4
   xcrun simctl io $SIM screenshot $OUT/tab$T.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
 done
-xcrun simctl launch $SIM $BID -tab 0 -shareTest 1 > /dev/null; sleep 5; cp "$DOC/sharetest.jpg" $OUT/sharetest.jpg 2>/dev/null; xcrun simctl terminate $SIM $BID
+# the shareable picture, made from a real answer held by the WillItFit program on this Mac (if it is running)
+/opt/anaconda3/bin/python - "$DOC/library.json" <<'PY'
+import json, sys, urllib.request
+cid = "cap_20261208_004607"
+try:
+    r = json.loads(urllib.request.urlopen("http://127.0.0.1:8000/api/capture/status?id=" + cid, timeout=5).read()).get("result")
+    if r:
+        d = json.load(open(sys.argv[1])); d["history"].insert(0, {"id": "real1", "date": 786900500, "routeId": cid, "routeName": "Hall to bedroom", "itemName": r["item"]["name"], "result": r})
+        json.dump(d, open(sys.argv[1], "w"))
+except Exception as e: print("no real answer:", e)
+PY
+xcrun simctl launch $SIM $BID -tab 0 -shareTest 1 -server http://127.0.0.1:8000 > /dev/null; sleep 9; cp "$DOC/sharetest.jpg" $OUT/sharetest.jpg 2>/dev/null; xcrun simctl terminate $SIM $BID
 echo PREVIEW_DONE
