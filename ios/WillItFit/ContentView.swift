@@ -102,21 +102,7 @@ struct HomeView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        Button { filming = true } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "video.fill").font(.system(size: 24, weight: .semibold))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Film a new route").font(.title3.weight(.bold))
-                                    Text("Walk the way in once while the app films").font(.footnote).opacity(0.85)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.headline)
-                            }
-                            .padding(.horizontal, 16).padding(.vertical, 16).frame(maxWidth: .infinity)
-                            .background(Brand.teal).foregroundStyle(Brand.page)
-                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        }
-                        .buttonStyle(.plain).padding(.top, 4)
+                        FilmButton { filming = true }.padding(.top, 2)
                     }
 
                     if let it = item, let rt = route {
@@ -147,6 +133,36 @@ struct HomeView: View {
             }
             .onAppear { store.reloadCaptures() }
         }
+    }
+}
+
+/// The main action on the home screen: one line, with a camera badge that pulses gently and a soft glow that breathes.
+struct FilmButton: View {
+    var action: () -> Void
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().stroke(Brand.orange.opacity(0.7), lineWidth: 2).frame(width: 34, height: 34)
+                        .scaleEffect(pulse ? 1.45 : 1).opacity(pulse ? 0 : 0.9)
+                    Circle().fill(Brand.orange).frame(width: 34, height: 34)
+                    Image(systemName: "video.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Brand.onOrange)
+                }
+                Text("Film a new route").font(.headline)
+                Spacer()
+                Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).opacity(0.8)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11).frame(maxWidth: .infinity)
+            .background(LinearGradient(colors: [Brand.teal, Brand.teal.opacity(0.82)], startPoint: .leading, endPoint: .trailing))
+            .foregroundStyle(Brand.page)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: Brand.teal.opacity(pulse ? 0.45 : 0.15), radius: pulse ? 10 : 4, y: 2)
+        }
+        .buttonStyle(.plain)
+        .onAppear { if !reduceMotion { withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true } } }
     }
 }
 
