@@ -10,8 +10,10 @@ struct ContentView: View {
             HomeView().tabItem { Label("Check", systemImage: "checkmark.seal.fill") }.tag(0)
             ItemsView().tabItem { Label("Items", systemImage: "shippingbox.fill") }.tag(1)
             PlacesView().tabItem { Label("Places", systemImage: "house.fill") }.tag(2)
+            HistoryView().tabItem { Label("History", systemImage: "clock.arrow.circlepath") }.tag(4)
             ToolsView().tabItem { Label("Tools", systemImage: "ruler.fill") }.tag(3)
         }
+        .fullScreenCover(isPresented: Binding(get: { !store.lib.welcomed }, set: { _ in })) { OnboardingView().environmentObject(store) }
         .tint(Brand.teal)
         .environmentObject(store).environmentObject(uploader)
     }
@@ -107,14 +109,15 @@ struct HomeView: View {
                 }
                 .padding(16)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Brand.page)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addingItem) { ItemEditor(item: Item()) { store.upsert($0); pickedItem = $0.id } }
-            .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $settings) { SettingsView().environmentObject(store) }
             .fullScreenCover(isPresented: $filming) {
                 CaptureView(product: item?.product ?? [:]) {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { store.reloadCaptures(); if let newest = store.captures.first { pickedRoute = newest.id } }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { store.reloadCaptures(); if let newest = store.captures.first { pickedRoute = newest.id } }
                 }
+                .environmentObject(store)
             }
             .onAppear { store.reloadCaptures() }
         }
@@ -140,12 +143,24 @@ struct ResultSummary: View {
 }
 
 struct SettingsView: View {
+    @EnvironmentObject var store: Store
     @AppStorage("server") private var server = "http://10.0.0.249:8000"
     @AppStorage("unit") private var unit = LengthUnit.cm
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink { AccountView() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.crop.circle.fill").font(.system(size: 34)).foregroundStyle(Brand.teal)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(store.lib.account?.name ?? "Sign up").font(.body.weight(.semibold))
+                                Text(store.lib.account.map { "\($0.email) · \($0.isPlus ? "Plus" : "Free") plan" } ?? "Add your name, email and plan").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
                 Section("Show sizes in") {
                     Picker("Units", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.name).tag($0) } }.pickerStyle(.inline).labelsHidden()
                 }

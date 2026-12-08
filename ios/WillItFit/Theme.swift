@@ -1,15 +1,26 @@
 import SwiftUI
+import UIKit
 
 enum Brand {
-    static let teal = Color(red: 0.07, green: 0.29, blue: 0.33)
-    static let tealSoft = Color(red: 0.07, green: 0.29, blue: 0.33).opacity(0.08)
-    static let orange = Color(red: 1.0, green: 0.54, blue: 0.14)
+    private static func dyn(_ light: (CGFloat, CGFloat, CGFloat), _ dark: (CGFloat, CGFloat, CGFloat), _ alphaLight: CGFloat = 1, _ alphaDark: CGFloat = 1) -> Color {
+        Color(UIColor { t in
+            t.userInterfaceStyle == .dark ? UIColor(red: dark.0, green: dark.1, blue: dark.2, alpha: alphaDark) : UIColor(red: light.0, green: light.1, blue: light.2, alpha: alphaLight)
+        })
+    }
+    /// Deep teal on light backgrounds, a bright teal that stands out on dark ones.
+    static let teal = dyn((0.07, 0.29, 0.33), (0.30, 0.86, 0.80))
+    static let tealSoft = dyn((0.07, 0.29, 0.33), (0.30, 0.86, 0.80), 0.08, 0.18)
+    static let orange = dyn((1.0, 0.54, 0.14), (1.0, 0.63, 0.22))
+    static let onOrange = dyn((1, 1, 1), (0.10, 0.06, 0.0))
+    static let page = dyn((0.95, 0.95, 0.97), (0.02, 0.07, 0.08))
+    static let card = dyn((1, 1, 1), (0.06, 0.13, 0.15))
+    static let cardEdge = dyn((0, 0, 0), (0.30, 0.86, 0.80), 0, 0.28)
 
     static func colour(_ verdict: String) -> Color {
         switch verdict {
-        case "fits", "manoeuvre": return Color(red: 0.13, green: 0.6, blue: 0.33)
-        case "no": return Color(red: 0.82, green: 0.2, blue: 0.18)
-        default: return Color(red: 0.85, green: 0.55, blue: 0.1)
+        case "fits", "manoeuvre": return dyn((0.13, 0.6, 0.33), (0.30, 0.90, 0.52))
+        case "no": return dyn((0.82, 0.2, 0.18), (1.0, 0.42, 0.40))
+        default: return dyn((0.85, 0.55, 0.1), (1.0, 0.78, 0.25))
         }
     }
     static func symbol(_ verdict: String) -> String {
@@ -42,7 +53,8 @@ struct Card<Content: View>: View {
             content
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground)).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
         .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
     }
 }
@@ -52,7 +64,7 @@ struct BigButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15)
-            .background(enabled ? colour : Color.gray.opacity(0.35)).foregroundStyle(.white)
+            .background(enabled ? colour : Color.gray.opacity(0.35)).foregroundStyle(enabled ? Brand.onOrange : Color.white)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).opacity(configuration.isPressed ? 0.8 : 1)
     }
 }

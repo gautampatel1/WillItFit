@@ -70,7 +70,9 @@ final class Uploader: ObservableObject {
             switch s.state {
             case "done":
                 if let r = s.result, r.item?.id == item.id {
-                    store.lib.results["\(name)|\(item.id)"] = r; status[name] = nil; return r
+                    store.record(r, route: name, item: item); status[name] = nil
+                    if store.lib.account?.notifyResults ?? true { Notifier.answerReady(item: item.title, route: store.routeName(name), headline: r.headline) }
+                    return r
                 }
                 if asked < 3 { asked += 1; _ = await ask(name, item, server) }          // the computer had just finished another item: ask again
                 else { status[name] = "The answer could not be read"; return nil }

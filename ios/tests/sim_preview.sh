@@ -9,7 +9,8 @@ BID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' /tmp/wif_sim/Build/P
 xcrun simctl launch $SIM $BID > /dev/null; sleep 2; xcrun simctl terminate $SIM $BID
 DOC=$(xcrun simctl get_app_container $SIM $BID data)/Documents
 mkdir -p "$DOC/captures/cap_20261208_011758/frames"; echo '{}' > "$DOC/captures/cap_20261208_011758/meta.json"; cp tests/seed_library.json "$DOC/library.json"
-for T in 0 1 2 3; do
+xcrun simctl ui $SIM appearance ${LOOK:-light}
+for T in 0 1 2 4 3; do
   xcrun simctl launch $SIM $BID -tab $T -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 4
   xcrun simctl io $SIM screenshot $OUT/tab$T.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
 done

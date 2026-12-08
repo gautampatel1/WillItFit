@@ -15,9 +15,15 @@ struct ARCameraView: UIViewRepresentable {
 
 struct CaptureView: View {
     let product: [String: Any]
+    var placeId: String? = nil
     var onDone: () -> Void
     @StateObject private var recorder = CaptureRecorder()
+    @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
+    @State private var naming = false
+    @State private var name = ""
+    @State private var place: String = ""
+    @State private var savedId: String?
 
     var body: some View {
         ZStack {
@@ -42,7 +48,7 @@ struct CaptureView: View {
                         .padding(.horizontal, 18).padding(.vertical, 12).background(.gray.opacity(0.8)).foregroundStyle(.white).clipShape(Capsule())
                     Button(recorder.isRecording ? "Stop and save" : "Start") {
                         if recorder.isRecording {
-                            recorder.finishRecording(); recorder.pauseSession(); onDone(); dismiss()
+                            savedId = recorder.finishRecording()?.lastPathComponent; recorder.pauseSession(); place = placeId ?? ""; naming = true
                         } else {
                             recorder.beginRecording(product: product)
                         }
@@ -53,8 +59,31 @@ struct CaptureView: View {
             }
             .padding()
         }
+        .sheet(isPresented: $naming) {
+            NavigationStack {
+                Form {
+                    Section { TextField("For example, Front door to bedroom", text: $name) } header: { Text("Name this route") } footer: { Text("A name you will recognise later, such as where it starts and ends.") }
+                    if !store.lib.places.isEmpty {
+                        Section("Where is it?") {
+                            Picker("Place", selection: $place) {
+                                Text("No place").tag("")
+                                ForEach(store.lib.places) { Text($0.name).tag($0.id) }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("Route saved").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { finish() } } }
+            }
+            .presentationDetents([.medium]).interactiveDismissDisabled()
+        }
         .onAppear { recorder.startSession() }
         .onDisappear { recorder.pauseSession() }
         .statusBarHidden(true)
+    }
+
+    private func finish() {
+        if let id = savedId { store.nameRoute(id, name: name, placeId: place.isEmpty ? nil : place) }
+        naming = false; onDone(); dismiss()
     }
 }

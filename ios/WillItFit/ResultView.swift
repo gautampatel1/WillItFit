@@ -64,12 +64,12 @@ struct ResultView: View {
             }
             .padding(16)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Brand.page)
         .navigationTitle("Result").navigationBarTitleDisplayMode(.inline)
     }
 
     private func fact(_ big: String, _ small: String) -> some View {
         VStack(spacing: 2) { Text(big).font(.title3.bold()).minimumScaleFactor(0.6).lineLimit(1); Text(small).font(.caption).foregroundStyle(.secondary) }
-            .frame(maxWidth: .infinity).padding(.vertical, 12).background(Color(.secondarySystemGroupedBackground)).clipShape(RoundedRectangle(cornerRadius: 14))
+            .frame(maxWidth: .infinity).padding(.vertical, 12).background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 14))
     }
 }

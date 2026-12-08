@@ -42,11 +42,48 @@ struct SavedCapture: Identifiable, Equatable {
     let frames: Int
 }
 
+/// The person using the app. Kept on this phone only: there is no WillItFit account server yet.
+struct Account: Codable, Equatable {
+    var name: String = ""
+    var email: String = ""
+    var joined: Date = Date()
+    var plan: String = "free"              // "free" or "plus"; choosing Plus takes no payment yet
+    var notifyResults: Bool = true         // tell me when an answer is ready
+    var emailTips: Bool = false            // moving tips and product news by email
+    var emailOffers: Bool = false          // offers from WillItFit by email
+    var isPlus: Bool { plan == "plus" }
+}
+
+/// One answer, kept for the History tab.
+struct HistoryEntry: Codable, Identifiable {
+    var id: String = Store.newId()
+    var date: Date = Date()
+    var routeId: String
+    var routeName: String
+    var itemName: String
+    var result: FitResult
+}
+
 struct Library: Codable {
     var items: [Item] = []
     var places: [Place] = []
     var routes: [String: RouteMeta] = [:]          // by the walk's folder name
     var results: [String: FitResult] = [:]         // by "walk|item"
+    var history: [HistoryEntry] = []               // newest first
+    var account: Account?
+    var welcomed = false                           // the first-run screens have been shown
+
+    init() {}
+    init(from decoder: Decoder) throws {           // anything missing from an older saved file keeps its default
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
+        places = (try? c.decodeIfPresent([Place].self, forKey: .places)) ?? []
+        routes = (try? c.decodeIfPresent([String: RouteMeta].self, forKey: .routes)) ?? [:]
+        results = (try? c.decodeIfPresent([String: FitResult].self, forKey: .results)) ?? [:]
+        history = (try? c.decodeIfPresent([HistoryEntry].self, forKey: .history)) ?? []
+        account = try? c.decodeIfPresent(Account.self, forKey: .account)
+        welcomed = (try? c.decodeIfPresent(Bool.self, forKey: .welcomed)) ?? false
+    }
 }
 
 /// Everything the person has saved, kept in one file on the phone.
@@ -87,6 +124,19 @@ final class Store: ObservableObject {
     func routes(in place: String?) -> [SavedCapture] { captures.filter { lib.routes[$0.id]?.placeId == place } }
     func item(_ id: String?) -> Item? { lib.items.first { $0.id == id } }
     func result(route: String, item: String) -> FitResult? { lib.results["\(route)|\(item)"] }
+
+    /// Keep an answer: the latest for this item on this route, and a line in the history.
+    func record(_ r: FitResult, route: String, item: Item) {
+        lib.results["\(route)|\(item.id)"] = r
+        lib.history.insert(HistoryEntry(routeId: route, routeName: routeName(route), itemName: item.title, result: r), at: 0)
+        if lib.history.count > 300 { lib.history.removeLast(lib.history.count - 300) }
+    }
+
+    /// Give a newly filmed route the name and place the person chose.
+    func nameRoute(_ id: String, name: String, placeId: String?) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        lib.routes[id] = RouteMeta(name: n.isEmpty ? "Route \(lib.routes.count + 1)" : n, placeId: placeId)
+    }
 
     func deleteRoute(_ c: SavedCapture) {
         try? FileManager.default.removeItem(at: c.url); lib.routes[c.id] = nil

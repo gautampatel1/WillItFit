@@ -149,12 +149,7 @@ struct PlaceDetail: View {
         .navigationTitle(index.map { store.lib.places[$0].name } ?? "Place").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $addingOpening) { OpeningEditor { o in if let i = index { store.lib.places[i].openings.append(o) } } }
         .fullScreenCover(isPresented: $filming) {
-            CaptureView(product: [:]) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                    let before = Set(store.captures.map { $0.id }); store.reloadCaptures()
-                    for c in store.captures where !before.contains(c.id) { store.lib.routes[c.id]?.placeId = placeId }
-                }
-            }
+            CaptureView(product: [:], placeId: placeId) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { store.reloadCaptures() } }.environmentObject(store)
         }
     }
 }
