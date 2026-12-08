@@ -30,6 +30,7 @@ struct PlacesView: View {
                     Section("Routes not in a place yet") { ForEach(loose) { RouteRow(route: $0) } }
                 }
             }
+            .brandList()
             .navigationTitle("Places")
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { newName = ""; adding = true } label: { Label("Add place", systemImage: "plus") } } }
             .alert("New place", isPresented: $adding) {
@@ -226,6 +227,7 @@ struct TruckView: View {
                 }
             }
         }
-        .navigationTitle("Truck").navigationBarTitleDisplayMode(.inline)
+        .brandList()
+            .navigationTitle("Truck").navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -31,8 +31,7 @@ struct ContentView: View {
     }
 }
 
-/// The first screen: pick the item, pick the way in, check. Built from the system's own list rows so it reads
-/// like any other iPhone app, scales with the person's text size and works with VoiceOver.
+/// The first screen: pick the item, pick the way in, check, and read the answer on the gauge.
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var uploader: Uploader
@@ -40,12 +39,14 @@ struct HomeView: View {
     @AppStorage("unit") private var unit = LengthUnit.cm
     @AppStorage("pickedItem") private var pickedItem = ""
     @AppStorage("pickedRoute") private var pickedRoute = ""
+    @AppStorage("tab") private var tab = 0
     @State private var choosingItem = false
     @State private var choosingRoute = false
     @State private var addingItem = false
     @State private var editItem: Item?
     @State private var filming = false
     @State private var previewResult = false
+    @State private var previewStyle = false
 
     private var item: Item? { store.item(pickedItem) }
     private var route: SavedCapture? { store.captures.first { $0.id == pickedRoute } }
@@ -54,93 +55,124 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    if let it = item {
-                        Button { choosingItem = true } label: {
-                            HStack(spacing: 12) {
-                                Thumb(item: it, side: 44)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(it.title).font(.body).foregroundStyle(Color(.label))
-                                    Text(it.sizeText(unit)).font(.subheadline).foregroundStyle(Color(.secondaryLabel))
-                                }
-                                Spacer()
-                                Text("Change").font(.subheadline).foregroundStyle(Brand.teal)
-                            }
-                        }
-                        .accessibilityLabel("Item: \(it.title), \(it.sizeText(unit)). Change.")
-                    } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack {
+                        Wordmark(size: 26)
+                        Spacer()
+                        Button { tab = 3 } label: { Image(systemName: "person.crop.circle").font(.title2).foregroundStyle(Brand.teal).frame(width: 44, height: 44) }
+                            .accessibilityLabel("Account and settings")
+                    }
+
+                    // the item
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("What are you moving?").font(Face.heading).foregroundStyle(Brand.ink)
                         Button { if store.lib.items.isEmpty { addingItem = true } else { choosingItem = true } } label: {
-                            Label(store.lib.items.isEmpty ? "Add your first item" : "Choose an item", systemImage: "plus.circle")
-                        }
-                    }
-                } header: { Text("What are you moving?") }
-
-                Section {
-                    if let rt = route {
-                        Button { choosingRoute = true } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "figure.walk").font(.title3).foregroundStyle(Brand.teal).frame(width: 44, height: 44)
-                                    .background(Brand.tealSoft).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(store.routeName(rt.id)).font(.body).foregroundStyle(Color(.label))
-                                    Text(store.placeName(store.lib.routes[rt.id]?.placeId) ?? "No place set").font(.subheadline).foregroundStyle(Color(.secondaryLabel))
+                            Panel(padding: 12) {
+                                if let it = item {
+                                    HStack(spacing: 12) {
+                                        Thumb(item: it, side: 52)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(it.title).font(.body.weight(.semibold)).foregroundStyle(Brand.ink)
+                                            Text(it.sizeText(unit)).font(.subheadline).foregroundStyle(Brand.soft)
+                                        }
+                                        Spacer(minLength: 8)
+                                        Text("Change").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
+                                    }
+                                } else {
+                                    Label(store.lib.items.isEmpty ? "Add your first item" : "Choose an item", systemImage: "plus").font(.body.weight(.semibold)).foregroundStyle(Brand.teal).frame(minHeight: 52)
                                 }
-                                Spacer()
-                                Text("Change").font(.subheadline).foregroundStyle(Brand.teal)
                             }
                         }
-                        .accessibilityLabel("Route: \(store.routeName(rt.id)). Change.")
-                    } else if !store.captures.isEmpty {
-                        Button { choosingRoute = true } label: { Label("Choose a route", systemImage: "figure.walk") }
+                        .buttonStyle(.plain)
                     }
-                    Button { filming = true } label: { Label("Film a new route", systemImage: "video") }
-                } header: { Text("Which way does it go?") } footer: {
-                    if store.captures.isEmpty { Text("Open every door, then walk the way the item will travel while the app films.") }
-                }
 
-                Section {
-                    Button {
-                        if let it = item, let rt = route { Task { await uploader.check(item: it, route: rt, store: store, server: server) } }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if busy { ProgressView().tint(Brand.onTeal) }
-                            Text(busy ? "Checking" : (result == nil ? "Check the fit" : "Check again")).font(.headline)
+                    // the route
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Which way does it go?").font(Face.heading).foregroundStyle(Brand.ink)
+                        Panel(padding: 0) {
+                            if let rt = route {
+                                Button { choosingRoute = true } label: {
+                                    HStack(spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(store.routeName(rt.id)).font(.body.weight(.semibold)).foregroundStyle(Brand.ink)
+                                            Text(store.placeName(store.lib.routes[rt.id]?.placeId) ?? "No place set").font(.subheadline).foregroundStyle(Brand.soft)
+                                        }
+                                        Spacer(minLength: 8)
+                                        Text("Change").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
+                                    }
+                                    .padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: 60).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                Rectangle().fill(Brand.line).frame(height: 1)
+                            } else if !store.captures.isEmpty {
+                                Button { choosingRoute = true } label: {
+                                    Text("Choose a route").font(.body.weight(.semibold)).foregroundStyle(Brand.teal).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading).padding(.horizontal, 16).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                Rectangle().fill(Brand.line).frame(height: 1)
+                            }
+                            Button { filming = true } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "video.fill").foregroundStyle(Brand.teal)
+                                    Text("Film a new route").font(.body.weight(.semibold)).foregroundStyle(Brand.teal)
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 16).frame(minHeight: 52).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
                         }
+                        if store.captures.isEmpty { Text("Open every door, then walk the way the item will travel while the app films.").font(.footnote).foregroundStyle(Brand.soft) }
                     }
-                    .buttonStyle(BigButton())
-                    .disabled(item == nil || route == nil || busy || !(item?.hasSize ?? false))
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                } footer: {
-                    if let s = uploader.status[pickedRoute] { Text(s) }
-                    else if item == nil || route == nil { Text("Choose an item and a route first.") }
-                    else if !(item?.hasSize ?? true) { Text("This item has no size yet. Add it under Items.") }
-                }
 
-                if let r = result, let it = item, let rt = route {
-                    Section("Answer") {
-                        NavigationLink { ResultView(server: server, walk: rt.id, result: r, itemName: it.title, routeName: store.routeName(rt.id)) } label: { AnswerRow(result: r, unit: unit) }
-                    }
-                }
-
-                Section {
-                    if let lim = Advice.routeLimit(store.lib.results, route: pickedRoute) {
-                        LabeledContent("Narrowest point on this route") { Text("\(unit.text(lim.0)), \(lim.1.lowercased())") }
-                    }
-                    if let it = item {
-                        if let p = it.price, p > 0 {
-                            LabeledContent("Usual restocking fee if it does not fit") { Text("$\(Int((p * Advice.feeLow).rounded())) to $\(Int((p * Advice.feeHigh).rounded()))") }
-                        } else {
-                            Button("Add the price to see what a failed delivery could cost") { editItem = it }
+                    // the action
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            if let it = item, let rt = route { Task { await uploader.check(item: it, route: rt, store: store, server: server) } }
+                        } label: {
+                            HStack(spacing: 10) { if busy { ProgressView().tint(Brand.onOrange) }; Text(busy ? "Checking" : (result == nil ? "Check the fit" : "Check again")) }
                         }
+                        .buttonStyle(BigButton()).disabled(item == nil || route == nil || busy || !(item?.hasSize ?? false))
+                        if let s = uploader.status[pickedRoute] { Text(s).font(.footnote).foregroundStyle(Brand.soft) }
+                        else if item == nil || route == nil { Text("Choose an item and a route first.").font(.footnote).foregroundStyle(Brand.soft) }
+                        else if !(item?.hasSize ?? true) { Text("This item has no size yet. Add it under Items.").font(.footnote).foregroundStyle(Brand.soft) }
                     }
-                    NavigationLink { TipsView() } label: { Label("Movers' tips for tight doors", systemImage: "lightbulb") }
-                } header: { Text("Good to know") }
+
+                    // the answer
+                    if let r = result, let it = item, let rt = route {
+                        NavigationLink { ResultView(server: server, walk: rt.id, result: r, itemName: it.title, routeName: store.routeName(rt.id)) } label: {
+                            Panel {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: Brand.symbol(r.verdict)).font(.title2).foregroundStyle(Brand.colour(r.verdict)).accessibilityHidden(true)
+                                        Text(r.headline).font(Face.title).foregroundStyle(Brand.ink)
+                                        Spacer()
+                                        Text("Details").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
+                                    }
+                                    if let g = FitGauge.from(r, unit: unit) { g.id(r.detail) }
+                                    else { Text(unit.rewrite(r.detail)).font(.subheadline).foregroundStyle(Brand.soft).multilineTextAlignment(.leading) }
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // worth knowing before buying
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let it = item {
+                            if let p = it.price, p > 0 {
+                                Text("If it does not fit, the usual restocking fee on a $\(Int(p.rounded())) item is $\(Int((p * Advice.feeLow).rounded())) to $\(Int((p * Advice.feeHigh).rounded())).").font(.footnote).foregroundStyle(Brand.soft)
+                            } else {
+                                Button("Add the price to see what a failed delivery could cost") { editItem = it }.font(.footnote.weight(.semibold)).tint(Brand.teal).frame(minHeight: 44, alignment: .leading)
+                            }
+                        }
+                        NavigationLink { TipsView() } label: { Text("Movers' tips for tight doors").font(.footnote.weight(.semibold)).foregroundStyle(Brand.teal).frame(minHeight: 44, alignment: .leading) }
+                    }
+                }
+                .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
             }
-            .navigationTitle("WillItFit").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { Wordmark(size: 24) }          // the logo stands in for the title
-            }
+            .background(Brand.page)
+            .toolbar(.hidden, for: .navigationBar)
             .sensoryFeedback(.success, trigger: result?.detail)
             .sheet(isPresented: $choosingItem) { ItemPicker(picked: $pickedItem) }
             .sheet(isPresented: $choosingRoute) { RoutePicker(picked: $pickedRoute) { filming = true } }
@@ -157,7 +189,8 @@ struct HomeView: View {
             .navigationDestination(isPresented: $previewResult) {          // for our own preview script: open the newest answer
                 if let e = store.lib.history.first { ResultView(server: server, walk: e.routeId, result: e.result, itemName: e.itemName, routeName: e.routeName) }
             }
-            .task { if UserDefaults.standard.bool(forKey: "showResult") { previewResult = true } }
+            .navigationDestination(isPresented: $previewStyle) { StyleGuideView() }
+            .task { if UserDefaults.standard.bool(forKey: "showResult") { previewResult = true }; if UserDefaults.standard.bool(forKey: "showStyle") { previewStyle = true } }
             #endif
         }
     }
@@ -204,6 +237,7 @@ struct ItemPicker: View {
                 }
                 Button { adding = true } label: { Label("Add an item", systemImage: "plus") }
             }
+            .brandList()
             .navigationTitle("Choose an item").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .sheet(isPresented: $adding) { ItemEditor(item: Item()) { store.upsert($0); picked = $0.id; dismiss() } }
@@ -234,6 +268,7 @@ struct RoutePicker: View {
                 }
                 Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { film() } } label: { Label("Film a new route", systemImage: "video") }
             }
+            .brandList()
             .navigationTitle("Choose a route").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
@@ -249,7 +284,8 @@ struct TipsView: View {
                 }
             } footer: { Text("General moving advice. It is not measured for your door, so check again after any change.") }
         }
-        .navigationTitle("Movers' tips").navigationBarTitleDisplayMode(.inline)
+        .brandList()
+            .navigationTitle("Movers' tips").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -278,6 +314,7 @@ struct MoreView: View {
                     NavigationLink { TruckView() } label: { Label("Will it all fit in the truck?", systemImage: "truck.box") }
                     NavigationLink { TipsView() } label: { Label("Movers' tips for tight doors", systemImage: "lightbulb") }
                 } header: { Text("Tools") }
+                Section { NavigationLink { StyleGuideView() } label: { Label("How WillItFit looks", systemImage: "paintpalette") } }
                 Section {
                     Picker("Show sizes in", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.name).tag($0) } }
                     LabeledContent("Computer") {
@@ -285,8 +322,67 @@ struct MoreView: View {
                     }
                 } header: { Text("Settings") } footer: { Text("For now the filmed route is worked out on your own computer, on the same Wi-Fi as this phone.") }
             }
+            .brandList()
             .navigationTitle("More")
             .fullScreenCover(isPresented: $measuring) { MeasureView(labels: ["Length"]) { v in last = v.first } }
         }
+    }
+}
+
+/// The design system on one screen: colours, type, buttons and the gauge.
+struct StyleGuideView: View {
+    private let swatches: [(String, Color, String)] = [
+        ("Ink", Brand.ink, "headlines and text"), ("Doorway Teal", Brand.teal, "anything you can tap; the opening"),
+        ("Carton Orange", Brand.orange, "the item; the one main button"), ("Plaster", Brand.page, "the page"),
+        ("Surface", Brand.surface, "panels"), ("Line", Brand.line, "edges and the tape"),
+        ("Fits", Brand.colour("fits"), "verdict only"), ("Too close", Brand.colour("unsure"), "verdict only"), ("Will not fit", Brand.colour("no"), "verdict only"),
+    ]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Colour").font(Face.heading).foregroundStyle(Brand.ink)
+                    Panel(padding: 0) {
+                        ForEach(Array(swatches.enumerated()), id: \.offset) { i, s in
+                            HStack(spacing: 12) {
+                                RoundedRectangle(cornerRadius: 8).fill(s.1).frame(width: 44, height: 44).overlay(RoundedRectangle(cornerRadius: 8).stroke(Brand.line, lineWidth: 1))
+                                VStack(alignment: .leading, spacing: 1) { Text(s.0).font(.body.weight(.semibold)).foregroundStyle(Brand.ink); Text(s.2).font(.footnote).foregroundStyle(Brand.soft) }
+                                Spacer()
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            if i < swatches.count - 1 { Rectangle().fill(Brand.line).frame(height: 1) }
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Type").font(Face.heading).foregroundStyle(Brand.ink)
+                    Panel {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Will it fit?").font(Face.hero).foregroundStyle(Brand.ink)
+                            Text("DIN Alternate Bold: headlines, buttons").font(.footnote).foregroundStyle(Brand.soft)
+                            Text("79 cm").font(Face.figure(40)).foregroundStyle(Brand.teal)
+                            Text("DIN Condensed Bold: every measurement").font(.footnote).foregroundStyle(Brand.soft)
+                            Text("Open every door, then walk the way the item will travel.").font(.body).foregroundStyle(Brand.ink)
+                            Text("San Francisco: anything read as a sentence").font(.footnote).foregroundStyle(Brand.soft)
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Buttons").font(Face.heading).foregroundStyle(Brand.ink)
+                    Button("Check the fit") {}.buttonStyle(BigButton())
+                    Button("Share this answer") {}.buttonStyle(QuietButton())
+                    Button("Check the fit") {}.buttonStyle(BigButton()).disabled(true)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("The fit gauge").font(Face.heading).foregroundStyle(Brand.ink)
+                    Panel { FitGauge(opening: 79, spare: 8, verdict: "fits", unit: .cm) }
+                    Panel { FitGauge(opening: 79, spare: 1.5, verdict: "unsure", unit: .cm) }
+                    Panel { FitGauge(opening: 79, spare: -9.5, verdict: "no", unit: .cm) }
+                }
+            }
+            .padding(20)
+        }
+        .background(Brand.page)
+        .navigationTitle("How WillItFit looks").navigationBarTitleDisplayMode(.inline)
     }
 }

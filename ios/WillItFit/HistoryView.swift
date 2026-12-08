@@ -46,6 +46,7 @@ struct HistoryView: View {
                     }
                 }
             }
+            .brandList()
             .navigationTitle("History")
             .toolbar { if !store.lib.history.isEmpty { ToolbarItem(placement: .primaryAction) { Button("Clear") { confirming = true } } } }
             .confirmationDialog("Remove every answer from the history?", isPresented: $confirming, titleVisibility: .visible) {
