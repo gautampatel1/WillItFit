@@ -104,7 +104,7 @@ final class Uploader: ObservableObject {
             let (data, _) = try await URLSession.shared.data(for: req)
             if let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], o["error"] != nil { return -1 }
             return 1
-        } catch { status[name] = "Could not reach the computer: \(error.localizedDescription)"; return 0 }
+        } catch { status[name] = "Could not reach the computer at \(Self.clean(server)). Check that this phone and the computer are on the same Wi-Fi. Answers you already have are kept."; return 0 }
     }
 
     private func upload(_ route: SavedCapture, server: String) async -> Bool {
@@ -119,7 +119,7 @@ final class Uploader: ObservableObject {
             do {
                 let (_, resp) = try await URLSession.shared.upload(for: req, fromFile: f)
                 if let h = resp as? HTTPURLResponse, h.statusCode != 200 { status[name] = "The computer answered \(h.statusCode)"; return false }
-            } catch { status[name] = "Could not reach the computer: \(error.localizedDescription)"; return false }
+            } catch { status[name] = "Could not reach the computer at \(Self.clean(server)). Check that this phone and the computer are on the same Wi-Fi. Answers you already have are kept."; return false }
             if i % 5 == 0 { status[name] = "Sending the route: \(Int(Double(i + 1) / Double(files.count) * 100))%" }
         }
         guard let url = Self.url(server, "/api/capture/done", ["id": name, "hold": "1"]) else { return false }

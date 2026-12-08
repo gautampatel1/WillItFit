@@ -48,7 +48,7 @@ struct RouteRow: View {
     let route: SavedCapture
     @EnvironmentObject var store: Store
     @EnvironmentObject var uploader: Uploader
-    @AppStorage("server") private var server = "http://10.0.0.249:8000"
+    @AppStorage("server") private var server = "http://Gautams-MacBook-Pro.local:8000"
     @State private var renaming = false
     @State private var name = ""
 

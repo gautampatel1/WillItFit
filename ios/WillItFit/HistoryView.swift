@@ -3,7 +3,7 @@ import SwiftUI
 /// Every answer the app has given, newest first.
 struct HistoryView: View {
     @EnvironmentObject var store: Store
-    @AppStorage("server") private var server = "http://10.0.0.249:8000"
+    @AppStorage("server") private var server = "http://Gautams-MacBook-Pro.local:8000"
     @AppStorage("unit") private var unit = LengthUnit.cm
     @State private var confirming = false
 

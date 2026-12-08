@@ -191,7 +191,9 @@ struct FitGauge: View {
             let ns = s.text as NSString
             return re.firstMatch(in: s.text, range: NSRange(location: 0, length: ns.length)).flatMap { Double(ns.substring(with: $0.range(at: 1))) }
         }
-        let tight = r.steps.filter { $0.tight }.compactMap(width).min() ?? r.steps.compactMap(width).min()
+        // an item that does not fit is stopped by the narrowest opening on the route, wherever it first got stuck
+        let all = r.steps.compactMap(width).min()
+        let tight = m < 0 ? all : (r.steps.filter { $0.tight }.compactMap(width).min() ?? all)
         guard let w = tight, w > 20 else { return nil }
         return FitGauge(opening: w, spare: m, verdict: r.verdict, unit: unit)
     }

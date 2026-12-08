@@ -103,6 +103,8 @@ final class Store: ObservableObject {
     init() {
         if let data = try? Data(contentsOf: Self.file), let l = try? JSONDecoder().decode(Library.self, from: data) { lib = l }
         reloadCaptures(); mergePending()
+        // the computer used to be reached by a number that changes with the network; its name does not
+        if UserDefaults.standard.string(forKey: "server") == "http://10.0.0.249:8000" { UserDefaults.standard.set("http://Gautams-MacBook-Pro.local:8000", forKey: "server") }
     }
 
     private func save() {
@@ -132,7 +134,7 @@ final class Store: ObservableObject {
         lib.results["\(ticket.route)|\(ticket.itemId)"] = r
         lib.history.insert(HistoryEntry(id: ticket.id, date: date, routeId: ticket.route, routeName: ticket.routeName, itemName: ticket.itemName, result: r), at: 0)
         if lib.history.count > 300 { lib.history.removeLast(lib.history.count - 300) }
-        let server = UserDefaults.standard.string(forKey: "server") ?? "http://10.0.0.249:8000"
+        let server = UserDefaults.standard.string(forKey: "server") ?? "http://Gautams-MacBook-Pro.local:8000"
         Task.detached { await ResultPics.keep(r, route: ticket.route, server: server) }          // copy the proof pictures onto the phone
     }
 

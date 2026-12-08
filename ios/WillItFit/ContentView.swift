@@ -36,7 +36,7 @@ struct ContentView: View {
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var uploader: Uploader
-    @AppStorage("server") private var server = "http://10.0.0.249:8000"
+    @AppStorage("server") private var server = "http://Gautams-MacBook-Pro.local:8000"
     @AppStorage("unit") private var unit = LengthUnit.cm
     @AppStorage("pickedItem") private var pickedItem = ""
     @AppStorage("pickedRoute") private var pickedRoute = ""
@@ -164,29 +164,14 @@ struct HomeView: View {
                         else if !(item?.hasSize ?? true) { Text("This item has no size yet. Add it under Items.").font(.footnote).foregroundStyle(Brand.soft) }
                     }
 
-                    // the most recent answer
-                    if let e = store.lib.history.first {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Last analysis").font(Face.heading).foregroundStyle(Brand.ink)
-                            NavigationLink { ResultView(server: server, walk: e.routeId, result: e.result, itemName: e.itemName, routeName: e.routeName) } label: {
-                                Panel {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        HStack(spacing: 10) {
-                                            Image(systemName: Brand.symbol(e.result.verdict)).font(.title2).foregroundStyle(Brand.colour(e.result.verdict)).accessibilityHidden(true)
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(e.result.headline).font(Face.title).foregroundStyle(Brand.ink)
-                                                Text("\(e.itemName), \(e.routeName)").font(.subheadline).foregroundStyle(Brand.soft).lineLimit(1)
-                                            }
-                                            Spacer(minLength: 8)
-                                            Text("Details").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
-                                        }
-                                        if let g = FitGauge.from(e.result, unit: unit) { g.id(e.id) }
-                                        else { Text(unit.rewrite(e.result.detail)).font(.subheadline).foregroundStyle(Brand.soft).multilineTextAlignment(.leading) }
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
+                    // the answer for what is selected now, if there is one; otherwise the most recent answer
+                    if let r = result, let it = item, let rt = route {
+                        AnalysisPanel(title: "Answer for this item and route", result: r, itemName: it.title, routeName: store.routeName(rt.id), walk: rt.id, server: server, unit: unit)
+                    } else if let e = store.lib.history.first {
+                        AnalysisPanel(title: "Last analysis", result: e.result, itemName: e.itemName, routeName: e.routeName, walk: e.routeId, server: server, unit: unit)
+                    }
+                    if !store.lib.history.isEmpty {
+                        Button { tab = 4 } label: { Text("See every analysis in History").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal).frame(minHeight: 44, alignment: .leading) }
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
@@ -220,6 +205,40 @@ struct HomeView: View {
                 if UserDefaults.standard.bool(forKey: "showStyle") || UserDefaults.standard.bool(forKey: "showHowTo") { previewStyle = true }
             }
             #endif
+        }
+    }
+}
+
+/// One answer on the home screen: the verdict, what it was for, and the gauge. Opens the full result.
+struct AnalysisPanel: View {
+    let title: String
+    let result: FitResult
+    let itemName: String
+    let routeName: String
+    let walk: String
+    let server: String
+    let unit: LengthUnit
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(Face.heading).foregroundStyle(Brand.ink)
+            NavigationLink { ResultView(server: server, walk: walk, result: result, itemName: itemName, routeName: routeName) } label: {
+                Panel {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 10) {
+                            Image(systemName: Brand.symbol(result.verdict)).font(.title2).foregroundStyle(Brand.colour(result.verdict)).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(result.headline).font(Face.title).foregroundStyle(Brand.ink)
+                                Text("\(itemName), \(routeName)").font(.subheadline).foregroundStyle(Brand.soft).lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            Text("Details").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
+                        }
+                        if let g = FitGauge.from(result, unit: unit) { g.id(result.detail + itemName + routeName) }
+                        else { Text(unit.rewrite(result.detail)).font(.subheadline).foregroundStyle(Brand.soft).multilineTextAlignment(.leading) }
+                    }
+                }
+            }
+            .buttonStyle(.plain)
         }
     }
 }
@@ -338,7 +357,7 @@ struct TipsView: View {
 struct MoreView: View {
     @EnvironmentObject var store: Store
     @AppStorage("unit") private var unit = LengthUnit.cm
-    @AppStorage("server") private var server = "http://10.0.0.249:8000"
+    @AppStorage("server") private var server = "http://Gautams-MacBook-Pro.local:8000"
     @State private var measuring = false
     @State private var last: Double?
 
