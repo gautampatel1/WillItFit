@@ -1,9 +1,10 @@
 import Foundation
+import UIKit
 
 struct FitResult: Codable {
     struct Step: Codable, Identifiable { let at_m: Double; let text: String; let tight: Bool; var id: String { "\(at_m)-\(text)" } }
     struct Pic: Codable, Identifiable { let name: String; let tight: Bool; let title: String; var id: String { name } }
-    struct ItemInfo: Codable { let id: String?; let name: String? }
+    struct ItemInfo: Codable { let id: String?; let name: String?; let width_cm: Double?; let depth_cm: Double?; let height_cm: Double? }
     let verdict: String
     let headline: String
     let detail: String
@@ -37,11 +38,11 @@ final class Uploader: ObservableObject {
         return files.sorted { $0.path < $1.path }
     }
 
-    static func clean(_ server: String) -> String {
+    nonisolated static func clean(_ server: String) -> String {
         server.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
-    static func url(_ server: String, _ path: String, _ query: [String: String]) -> URL? {
+    nonisolated static func url(_ server: String, _ path: String, _ query: [String: String]) -> URL? {
         var comps = URLComponents(string: clean(server) + path)
         comps?.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
         return comps?.url
@@ -53,6 +54,9 @@ final class Uploader: ObservableObject {
         let name = route.id
         if busy.contains(name) { return nil }
         busy.insert(name); defer { busy.remove(name) }
+        let extra = UIApplication.shared.beginBackgroundTask(withName: "willitfit.check")          // a little more time if the app is put away mid-send
+        defer { UIApplication.shared.endBackgroundTask(extra) }
+        let ticket = Ticket(id: Store.newId(), route: name, routeName: store.routeName(name), itemId: item.id, itemName: item.title, notify: store.lib.account?.notifyResults ?? true)
         guard item.hasSize else { status[name] = "Enter the item's size first"; return nil }
         if store.lib.routes[name]?.uploaded != true {
             guard await upload(route, server: server) else { return nil }
@@ -61,17 +65,19 @@ final class Uploader: ObservableObject {
         let asked0 = await ask(name, item, server)
         if asked0 < 0 { store.lib.routes[name]?.uploaded = false; status[name] = "The computer does not have this route any more. Check again to resend it." }
         guard asked0 > 0 else { return nil }
+        BackgroundWaiter.shared.start(ticket, server: server)          // keeps waiting, and tells the person, even if the app is closed now
         status[name] = "Working it out for \(item.title)"
         guard let url = Self.url(server, "/api/capture/status", ["id": name]) else { return nil }
         var asked = 1
         for _ in 0..<240 {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
+            store.mergePending()
+            if let e = store.lib.history.first(where: { $0.id == ticket.id }) { status[name] = nil; return e.result }          // the background wait heard first
             guard let (data, _) = try? await URLSession.shared.data(from: url), let s = try? JSONDecoder().decode(StatusReply.self, from: data) else { continue }
             switch s.state {
             case "done":
                 if let r = s.result, r.item?.id == item.id {
-                    store.record(r, route: name, item: item); status[name] = nil
-                    if store.lib.account?.notifyResults ?? true { Notifier.answerReady(item: item.title, route: store.routeName(name), headline: r.headline) }
+                    store.record(r, ticket: ticket); status[name] = nil
                     return r
                 }
                 if asked < 3 { asked += 1; _ = await ask(name, item, server) }          // the computer had just finished another item: ask again

@@ -148,6 +148,9 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/capture/status":
                     from . import capture_api
                     self._send(200, capture_api.status("".join(ch for ch in q["id"] if ch.isalnum() or ch in "_-")))
+                elif u.path == "/api/capture/wait":
+                    from . import capture_api
+                    self._send(200, capture_api.wait("".join(ch for ch in q["id"] if ch.isalnum() or ch in "_-"), q.get("item", "")))
                 elif u.path == "/api/capture/file":
                     from . import capture_api
                     self._send(200, capture_api.file("".join(ch for ch in q["id"] if ch.isalnum() or ch in "_-"), q["name"]), "image/jpeg")

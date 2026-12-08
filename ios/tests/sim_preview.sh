@@ -14,4 +14,5 @@ for T in 0 1 2 4 3; do
   xcrun simctl launch $SIM $BID -tab $T -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 4
   xcrun simctl io $SIM screenshot $OUT/tab$T.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
 done
+xcrun simctl launch $SIM $BID -tab 0 -shareTest 1 > /dev/null; sleep 5; cp "$DOC/sharetest.jpg" $OUT/sharetest.jpg 2>/dev/null; xcrun simctl terminate $SIM $BID
 echo PREVIEW_DONE

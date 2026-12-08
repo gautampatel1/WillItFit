@@ -101,7 +101,7 @@ final class Store: ObservableObject {
 
     init() {
         if let data = try? Data(contentsOf: Self.file), let l = try? JSONDecoder().decode(Library.self, from: data) { lib = l }
-        reloadCaptures()
+        reloadCaptures(); mergePending()
     }
 
     private func save() {
@@ -125,11 +125,21 @@ final class Store: ObservableObject {
     func item(_ id: String?) -> Item? { lib.items.first { $0.id == id } }
     func result(route: String, item: String) -> FitResult? { lib.results["\(route)|\(item)"] }
 
-    /// Keep an answer: the latest for this item on this route, and a line in the history.
-    func record(_ r: FitResult, route: String, item: Item) {
-        lib.results["\(route)|\(item.id)"] = r
-        lib.history.insert(HistoryEntry(routeId: route, routeName: routeName(route), itemName: item.title, result: r), at: 0)
+    /// Keep an answer: the latest for this item on this route, and a line in the history. A ticket is only recorded once.
+    func record(_ r: FitResult, ticket: Ticket, date: Date = Date()) {
+        if lib.history.contains(where: { $0.id == ticket.id }) { return }
+        lib.results["\(ticket.route)|\(ticket.itemId)"] = r
+        lib.history.insert(HistoryEntry(id: ticket.id, date: date, routeId: ticket.route, routeName: ticket.routeName, itemName: ticket.itemName, result: r), at: 0)
         if lib.history.count > 300 { lib.history.removeLast(lib.history.count - 300) }
+    }
+
+    /// Answers that arrived while the app was closed.
+    func mergePending() {
+        let fm = FileManager.default
+        for f in (try? fm.contentsOfDirectory(at: BackgroundWaiter.pendingDir, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "json" {
+            if let data = try? Data(contentsOf: f), let p = try? JSONDecoder().decode(PendingAnswer.self, from: data) { record(p.result, ticket: p.ticket, date: p.date) }
+            try? fm.removeItem(at: f)
+        }
     }
 
     /// Give a newly filmed route the name and place the person chose.

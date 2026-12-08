@@ -7,6 +7,7 @@ struct ResultView: View {
     var itemName: String = ""
     var routeName: String = ""
     @AppStorage("unit") private var unit = LengthUnit.cm
+    @State private var shareURL: URL?
 
     private var colour: Color { Brand.colour(result.verdict) }
 
@@ -61,11 +62,20 @@ struct ResultView: View {
                     Card(title: "Your route, in your own pictures") { ForEach(result.pictures.sorted { $0.tight && !$1.tight }) { p in picture(p.name) } }
                 }
                 if let m = result.map { Card(title: "Seen from above") { picture(m) } }
+                if let u = shareURL {
+                    ShareLink(item: u, message: Text(ShareCard.summary(result, itemName: itemName, routeName: routeName, unit: unit))) {
+                        Label("Share this answer", systemImage: "square.and.arrow.up").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 15)
+                            .background(Brand.teal).foregroundStyle(Brand.page).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    Text("Sends one picture with the verdict, the narrow places and the map, so someone else can see why it will or will not fit.").font(.caption).foregroundStyle(.secondary)
+                }
             }
             .padding(16)
         }
         .background(Brand.page)
         .navigationTitle("Result").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .primaryAction) { if let u = shareURL { ShareLink(item: u, message: Text(ShareCard.summary(result, itemName: itemName, routeName: routeName, unit: unit))) } } }
+        .task { shareURL = await ShareCard.make(result, itemName: itemName.isEmpty ? (result.item?.name ?? "Item") : itemName, routeName: routeName, unit: unit, server: server, walk: walk) }
     }
 
     private func fact(_ big: String, _ small: String) -> some View {

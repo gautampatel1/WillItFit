@@ -42,7 +42,7 @@ def _work(cid, product=None):
             _say(cid, state="needs_size", step="Enter the item's width, depth and height, then check again"); return
         _say(cid, state="working", step="Checking the route for your item")
         c = av.check(f"captures/{cid}", dims, p.get("name") or "Your item", True)
-        pics = []; tag = "".join(ch for ch in str(p.get("item_id") or "") if ch.isalnum())[:40]; pre = (tag + "_") if tag else ""      # pictures are kept per item, so one walk can hold several answers
+        pics = []; tag = _tag(p); pre = (tag + "_") if tag else ""      # pictures are kept per item, so one walk can hold several answers
         if c.get("map_jpg"): (d / f"{pre}map.jpg").write_bytes(base64.b64decode(c["map_jpg"]))
         for i, w in enumerate(c.get("walk") or []):
             if w.get("jpg"):
@@ -56,7 +56,9 @@ def _work(cid, product=None):
                "steps": [{"at_m": s["at_m"], "text": s["text"], "tight": bool(s.get("tight"))} for s in c.get("steps") or []],
                "doorways": c.get("door_list") or [], "warnings": c.get("capture_warnings") or [], "pictures": pics, "map": f"{pre}map.jpg" if (d / f"{pre}map.jpg").exists() else None,
                "item": {"id": tag or None, "name": item, "width_cm": dims[0], "depth_cm": dims[1], "height_cm": dims[2]}, "walked_m": info.get("walked_m"), "frames": info.get("frames")}
-        (d / "result.json").write_text(json.dumps(res, indent=1)); _say(cid, state="done", step="Done")
+        (d / "result.json").write_text(json.dumps(res, indent=1))
+        if tag: (d / f"{tag}_result.json").write_text(json.dumps(res, indent=1))
+        _say(cid, state="done", step="Done")
         try:          # after the answer is out: compare the phone's own 3D model with the depth map, for our own testing (mesh_check.json)
             from .recon import mesh_scene
             mesh_scene.compare(d, dims)
@@ -68,12 +70,35 @@ def _work(cid, product=None):
         with _lock: _running.discard(cid)
 
 
+def _tag(product):
+    return "".join(ch for ch in str((product or {}).get("item_id") or "") if ch.isalnum())[:40]
+
+
+def wait(cid, item, seconds=540.0):
+    """Hold the line until the answer for this item is ready (or something went wrong), then give it.
+    The phone app asks this through a background download, which iPhone keeps running after the app is closed,
+    so the person can be told the answer is ready."""
+    import time
+    d = _dir(cid); tag = _tag({"item_id": item}); end = time.time() + seconds
+    while time.time() < end:
+        f = d / f"{tag}_result.json"
+        if tag and f.exists():
+            try: return {"state": "done", "step": "Done", "result": json.loads(f.read_text())}
+            except Exception: pass          # still being written
+        s = status(cid)
+        if s.get("state") in ("error", "unknown", "needs_size"): return {k: v for k, v in s.items() if k != "result"}
+        time.sleep(1.0)
+    return {"state": "working", "step": "Still working"}
+
+
 def start(cid, product=None):
     d = _dir(cid)
     if not (d / "meta.json").exists(): return {"error": "this walk has not arrived"}
     with _lock:
         if cid in _running: return {"ok": True, "already": True}
         _running.add(cid)
+    tag = _tag(product)
+    if tag: (d / f"{tag}_result.json").unlink(missing_ok=True)          # so wait() only ever returns the answer to this request
     _say(cid, state="working", step="Starting")
     threading.Thread(target=_work, args=(cid, product), daemon=True).start(); return {"ok": True}
 

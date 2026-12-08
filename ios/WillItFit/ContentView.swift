@@ -4,6 +4,7 @@ struct ContentView: View {
     @StateObject private var store = Store()
     @StateObject private var uploader = Uploader()
     @AppStorage("tab") private var tab = 0
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $tab) {
@@ -16,6 +17,17 @@ struct ContentView: View {
         .fullScreenCover(isPresented: Binding(get: { !store.lib.welcomed }, set: { _ in })) { OnboardingView().environmentObject(store) }
         .tint(Brand.teal)
         .environmentObject(store).environmentObject(uploader)
+        .onChange(of: scenePhase) { _, phase in if phase == .active { store.mergePending() } }
+        .onReceive(NotificationCenter.default.publisher(for: .answerArrived)) { _ in store.mergePending() }
+        #if DEBUG
+        .task {          // for our own preview script: save the shareable picture of the newest answer next to the library
+            if UserDefaults.standard.bool(forKey: "shareTest"), let e = store.lib.history.first,
+               let u = await ShareCard.make(e.result, itemName: e.itemName, routeName: e.routeName, unit: .cm, server: "http://127.0.0.1:1", walk: e.routeId) {
+                let out = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("sharetest.jpg")
+                try? FileManager.default.removeItem(at: out); try? FileManager.default.copyItem(at: u, to: out)
+            }
+        }
+        #endif
     }
 }
 
