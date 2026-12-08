@@ -12,6 +12,7 @@ answer flips gives the room to spare (cm).
 """
 from __future__ import annotations
 import argparse, math
+from pathlib import Path
 import numpy as np
 from scipy import ndimage, signal
 from .clearance_profile import load, smooth
@@ -63,6 +64,31 @@ def snap_walls(xy, hh, band=(30.0, 200.0), tol=4.0, max_lines=30, min_len=60.0, 
     return out, walls
 
 
+SWEEP_BAND = (20.0, 120.0)   # cm above the floor: a depth ray passing here shows the space is empty at carrying height
+SWEEP_MIN = 3                # rays through a cell before it counts as seen empty
+
+
+def _swept(scene_dir, a, b, up, floor, x0, y0, nx, ny, res, scale, views=None, every=5, step=5.0, stop_short=15.0):
+    """Cells the phone's depth sensor looked straight through. Each depth reading is a line from the phone to a
+    surface, and everything along that line is empty. So the person does not have to film the floor: looking ahead
+    is enough to know the way is clear, and anything standing in the way still shows up as points. None for videos."""
+    f = Path(scene_dir) / "scene.npz"
+    if not (Path(scene_dir) / "capture.json").exists() or not f.exists(): return None
+    z = np.load(f)
+    if "see" not in z.files: return None
+    P = z["pts3d"]; S = z["see"]; C = z["poses"][:, :3, 3]; cnt = np.zeros((ny, nx), np.int32)
+    ts = np.arange(30.0, 450.0, step, dtype=np.float32)
+    for i in (range(len(P)) if views is None else views):
+        p = P[i][::every, ::every][S[i][::every, ::every]].astype(np.float32) * scale
+        if len(p) == 0: continue
+        c = C[i].astype(np.float32) * scale; v = p - c; L = np.linalg.norm(v, axis=1); v /= L[:, None]
+        q = c + v[:, None, :] * ts[None, :, None]; keep = ts[None, :] < (L[:, None] - stop_short)
+        hh = q @ up - floor; keep &= (hh > SWEEP_BAND[0]) & (hh < SWEEP_BAND[1]); q = q[keep]
+        jx = ((q @ a - x0) / res).astype(int); jy = ((q @ b - y0) / res).astype(int); ok = (jx >= 0) & (jx < nx) & (jy >= 0) & (jy < ny)
+        hit = np.zeros((ny, nx), bool); hit[jy[ok], jx[ok]] = True; cnt += hit          # one vote per frame, so a single noisy frame cannot open a wall
+    return cnt >= SWEEP_MIN
+
+
 def build_map(scene_dir, res=2.5, reach=250.0, scale=1.0, views=None, fit_walls=False):
     pts, cams, up, names = load(scene_dir, stride=1, max_pts=4_000_000, views=views)
     pts = pts * scale; cams = cams * scale
@@ -85,8 +111,9 @@ def build_map(scene_dir, res=2.5, reach=250.0, scale=1.0, views=None, fit_walls=
     nx, ny = int((x1 - x0) / res) + 1, int((y1 - y0) / res) + 1
     ix = ((xy[:, 0] - x0) / res).astype(int); iy = ((xy[:, 1] - y0) / res).astype(int)
     ok = (ix >= 0) & (ix < nx) & (iy >= 0) & (iy < ny)
+    swept = _swept(scene_dir, a, b, up, floor, x0, y0, nx, ny, res, scale, views)
     return dict(ix=ix[ok], iy=iy[ok], hh=h[ok] - floor, shape=(ny, nx), res=res, x0=x0, y0=y0, n_walls=len(walls),
-                basis=(a, b, up, float(floor)), scale=float(scale),
+                basis=(a, b, up, float(floor)), scale=float(scale), swept=swept,
                 cam=np.stack([(cxy[:, 0] - x0) / res, (cxy[:, 1] - y0) / res], 1), cam_h=float(np.median(ch) - floor))
 
 
@@ -107,6 +134,7 @@ def blocked_for_height(m, item_h, floor_tol=9.0, min_obst=12, low=14.0):
         obst |= (ob + oh >= min_obst) | (oh >= max(4, min_obst // 3))
     if m.get("source") != "scan":       # a scan's walls are clean one-cell lines; only video maps have floaters to drop
         obst = ndimage.binary_opening(obst, structure=np.ones((2, 2)))
+    if m.get("swept") is not None: floor_seen = floor_seen | ndimage.binary_closing(m["swept"], iterations=2)
     free = floor_seen & ~obst
     # the walker's own body passed along the route: a 30 cm wide strip is certainly open floor
     strip = np.zeros((ny, nx), bool)
@@ -287,6 +315,7 @@ def capture_warnings(m):
     ny, nx = m["shape"]; fl = np.zeros((ny, nx), bool)
     f = np.abs(m["hh"]) < 9; fl[m["iy"][f], m["ix"][f]] = True
     fl = ndimage.binary_dilation(fl, iterations=int(round(20 / res)))
+    if m.get("swept") is not None: fl |= m["swept"]
     seen = np.mean([fl[int(round(y)), int(round(x))] for x, y in c])
     if seen < 0.7: out.append("The floor is out of view for much of the walk. Tilt the phone slightly down.")
     if not 80 <= m["cam_h"] <= 190: out.append(f"The phone height comes out at {m['cam_h']:.0f} cm, so the size of the scene may be wrong.")

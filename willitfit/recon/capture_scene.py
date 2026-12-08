@@ -17,8 +17,9 @@ import numpy as np
 
 GRID = 2                 # the depth map (256 x 192) is enlarged this many times, and the picture shrunk to match
 MAX_DEPTH_M = 2.2        # depth from further away than this smears into doorways (tested on two walks through the same door, 8 Dec)
-CARVE = False            # removing "seen-through" points helped one walk and broke the other; off until there is a test set
+CARVE = True             # remove points that other frames looked straight through: a door leaf pushed open during the walk, and far-range smear
 SEE_THROUGH_M = 4.5      # but out to here it can still show that a spot is empty
+CENTRE = 1.0             # share of the picture, around its middle, whose depth is used (1.0 = all of it)
 MIN_CONF = 2             # 0 = unsure, 1 = fair, 2 = sure
 EDGE_JUMP = 0.04         # a step in depth of more than this share between neighbouring sensor pixels is an edge
 EDGE_MARGIN = 2          # sensor pixels dropped either side of an edge
@@ -94,6 +95,7 @@ def build(capture_dir):
         world = cam @ T[:3, :3].T + T[:3, 3]; ok = (conf >= MIN_CONF) & (depth > 0.2) & (depth < MAX_DEPTH_M) & np.isfinite(depth)
         # depth edges smear when enlarged: drop pixels where depth jumps
         ok &= ~edge
+        if CENTRE < 1.0: ok &= (np.abs(u - (W - 1) / 2) <= CENTRE * W / 2) & (np.abs(v - (H - 1) / 2) <= CENTRE * H / 2)
         img2, K2, T2 = upright(img, K, T, k)
         see = (conf >= 1) & (depth > 0.2) & (depth < SEE_THROUGH_M) & np.isfinite(depth) & ~edge          # where this frame's depth can show that a spot is empty
         own.append(np.rot90(depth, k).astype(np.float32)); sees.append(np.rot90(see, k))
@@ -101,7 +103,7 @@ def build(capture_dir):
     removed = carve(pts, val, own, sees, Ks, Ts) if CARVE else 0.0
     pts = [p * 100.0 for p in pts]
     for T2 in Ts: T2[:3, 3] *= 100.0
-    out = dict(pts3d=np.stack(pts).astype(np.float32), valid=np.stack(val), conf=np.stack(conf_all).astype(np.float16), images=np.stack(imgs), intrinsics=np.stack(Ks).astype(np.float32),
+    out = dict(pts3d=np.stack(pts).astype(np.float32), valid=np.stack(val), see=np.stack(sees), conf=np.stack(conf_all).astype(np.float16), images=np.stack(imgs), intrinsics=np.stack(Ks).astype(np.float32),
                poses=np.stack(Ts).astype(np.float32), names=np.array(names), metric_scaling_factor=np.ones(len(names), np.float32))
     np.savez_compressed(d / "scene.npz", **out)
     P = out["poses"][:, :3, 3]; info = {"source": "phone app", "device": meta.get("device"), "system": meta.get("system"), "frames": len(names), "quarter_turns": int(k), "grid": [int(out["images"].shape[2]), int(out["images"].shape[1])],
