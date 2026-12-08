@@ -165,6 +165,19 @@ class Handler(BaseHTTPRequestHandler):
                 from urllib.parse import unquote
                 from . import app_video as av
                 return self._send(200, {"job": av.start_job(unquote(self.headers.get("X-Filename", "video.mp4")), body)})
+            if self.path.startswith("/api/capture/"):      # a walk filmed in the phone app arrives file by file
+                from urllib.parse import parse_qs, urlparse
+                from . import app_video as av
+                u = urlparse(self.path); q = parse_qs(u.query); cid = "".join(ch for ch in q.get("id", [""])[0] if ch.isalnum() or ch in "_-")
+                if not cid: return self._send(400, {"error": "no capture id"})
+                root = (av.DATA / "captures" / cid).resolve()
+                if u.path == "/api/capture/upload":
+                    rel = q.get("path", [""])[0].replace("\\", "/"); dst = (root / rel).resolve()
+                    if not rel or root not in dst.parents: return self._send(400, {"error": "bad path"})
+                    dst.parent.mkdir(parents=True, exist_ok=True); dst.write_bytes(body); return self._send(200, {"ok": True, "bytes": len(body)})
+                if u.path == "/api/capture/done":
+                    root.mkdir(parents=True, exist_ok=True); (root / "received.txt").write_text("complete"); return self._send(200, {"ok": True})
+                return self._send(404, {"error": "not found"})
             req = json.loads(body)
             if self.path == "/api/video_check":
                 from . import app_video as av
@@ -189,9 +202,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(port: int = 8000, open_browser: bool = True):
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    import os
+    import socket
+    phone = os.environ.get("WIF_PHONE") == "1"          # set by start_app_phone.bat: lets the phone app on the same Wi-Fi send walks here
+    srv = ThreadingHTTPServer(("0.0.0.0" if phone else "127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}"
     print(f"WillItFit is running at {url}  (close this window to stop)")
+    if phone:
+        try:
+            s_ = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s_.connect(("10.255.255.255", 1)); ip = s_.getsockname()[0]; s_.close()
+            print(f"Phone app: enter  http://{ip}:{port}  as the computer's address (same Wi-Fi). Other devices on this Wi-Fi can reach it too.")
+        except Exception:
+            print("Phone app: could not work out this computer's Wi-Fi address; look it up in Windows network settings.")
     if open_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     srv.serve_forever()
