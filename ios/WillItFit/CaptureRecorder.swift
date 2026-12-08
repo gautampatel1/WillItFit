@@ -31,30 +31,32 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
         return d
     }
 
-    /// Which camera is in use: "ultra-wide" (0.5x, sees far more of the floor and walls) or "wide" (1x).
+    /// ARKit's world tracking only offers the normal (1x) camera on this phone, so that is what is used.
     @Published var cameraName = "wide"
-    private var triedUltraWide = false
-    private var framesSeen = 0
-    private var depthFramesSeen = 0
+    @Published var hasMesh = false
     private var formatNotes: [String] = []
 
-    func startSession(preferUltraWide: Bool = true) {
+    func startSession() {
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = [.horizontal, .vertical]
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
             config.frameSemantics.insert(.sceneDepth)
             hasDepthSensor = true
         }
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.smoothedSceneDepth) {
+            config.frameSemantics.insert(.smoothedSceneDepth)      // the same depth, steadied over several frames
+        }
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.meshWithClassification) {
+            config.sceneReconstruction = .meshWithClassification    // the phone's own 3D model of the place, each piece labelled floor, wall, door...
+            hasMesh = true
+        } else if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) {
+            config.sceneReconstruction = .mesh; hasMesh = true
+        }
         formatNotes = ARWorldTrackingConfiguration.supportedVideoFormats.map {
             "\($0.captureDeviceType.rawValue) \(Int($0.imageResolution.width))x\(Int($0.imageResolution.height)) \($0.framesPerSecond)fps"
         }
-        cameraName = "wide"
-        if preferUltraWide, let uw = ARWorldTrackingConfiguration.supportedVideoFormats.first(where: { $0.captureDeviceType == .builtInUltraWideCamera }) {
-            config.videoFormat = uw; cameraName = "ultra-wide"; triedUltraWide = true
-        }
-        framesSeen = 0; depthFramesSeen = 0
         session.delegate = self
-        session.run(config, options: [.resetTracking, .removeExistingAnchors])
+        session.run(config, options: [.resetTracking, .removeExistingAnchors, .resetSceneReconstruction])
     }
 
     func pauseSession() { session.pause() }
@@ -64,10 +66,11 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
         let dir = Self.capturesRoot.appendingPathComponent("cap_" + f.string(from: Date()))
         try? FileManager.default.createDirectory(at: dir.appendingPathComponent("frames"), withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: dir.appendingPathComponent("depth"), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: dir.appendingPathComponent("mesh"), withIntermediateDirectories: true)
         captureDir = dir; self.product = product
         metas = []; frameCount = 0; metresWalked = 0; lastSaved = 0; lastPosition = nil
         isRecording = true
-        hint = "Walk slowly. Keep the floor and both walls in view."
+        hint = "Walk the route at a normal pace."
     }
 
     @discardableResult
@@ -75,11 +78,16 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
         isRecording = false
         guard let dir = captureDir else { return nil }
         let metasCopy = metas; let productCopy = product; let depth = hasDepthSensor
+        let anchors = session.currentFrame?.anchors ?? []
+        let meshInfo = Self.writeMesh(anchors.compactMap { $0 as? ARMeshAnchor }, to: dir.appendingPathComponent("mesh"))
+        let planes = anchors.compactMap { $0 as? ARPlaneAnchor }.map { Self.describe($0) }
         var sys = utsname(); uname(&sys)
         let model = withUnsafePointer(to: &sys.machine) { $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) } }
         saveQueue.async {
             let meta: [String: Any] = [
-                "format": "willitfit-capture-1",
+                "format": "willitfit-capture-2",
+                "mesh": meshInfo,
+                "planes": planes,
                 "device": model,
                 "system": UIDevice.current.systemVersion,
                 "has_depth": depth,
@@ -114,25 +122,15 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
             @unknown default: trackingText = "Limited"
             }
         }
-        framesSeen += 1
-        if frame.sceneDepth != nil { depthFramesSeen += 1 }
-        if cameraName == "ultra-wide", hasDepthSensor, !isRecording, framesSeen == 45, depthFramesSeen == 0 {
-            startSession(preferUltraWide: false)          // this phone gives no depth with the ultra-wide camera: go back to the normal one
-            hint = "Using the normal camera, because depth is not available on the wide one."
-            return
-        }
         guard isRecording, let dir = captureDir else { return }
         let t = frame.timestamp
         let pos = simd_float3(cam.transform.columns.3.x, cam.transform.columns.3.y, cam.transform.columns.3.z)
         if let lp = lastPosition, lastTime > 0, t > lastTime {
             let step = simd_distance(pos, lp); let speed = step / Float(t - lastTime)
             metresWalked += step
-            let forward = simd_float3(-cam.transform.columns.2.x, -cam.transform.columns.2.y, -cam.transform.columns.2.z)
-            let lookingUp = forward.y > -0.12                    // not tilted down by at least about 7 degrees: the floor is leaving the picture
             if case .limited = cam.trackingState { hint = "Hold still for a moment: \(trackingText.lowercased())." }
             else if speed > 1.1 { hint = "Slow down." }
-            else if lookingUp { hint = "Tilt the phone down a little so the floor is in view." }
-            else { hint = "Good. Keep the floor and both walls in view." }
+            else { hint = "Good. Keep walking the route." }
         }
         lastPosition = pos; lastTime = t
         guard t - lastSaved >= 1.0 / framesPerSecond else { return }
@@ -177,6 +175,19 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
                 entry["confidence_file"] = "depth/\(name).conf"
             }
         }
+        var smoothData: Data?
+        if let ss = frame.smoothedSceneDepth {
+            let dm = ss.depthMap
+            CVPixelBufferLockBaseAddress(dm, .readOnly)
+            let w = CVPixelBufferGetWidth(dm), h = CVPixelBufferGetHeight(dm), bpr = CVPixelBufferGetBytesPerRow(dm)
+            if let base = CVPixelBufferGetBaseAddress(dm) {
+                var d = Data(capacity: w * h * 4)
+                for row in 0..<h { d.append(base.advanced(by: row * bpr).assumingMemoryBound(to: UInt8.self), count: w * 4) }
+                smoothData = d
+            }
+            CVPixelBufferUnlockBaseAddress(dm, .readOnly)
+            entry["smooth_depth_file"] = "depth/\(name).sf32"
+        }
         metas.append(entry); frameCount = metas.count
 
         let pixelBuffer = frame.capturedImage          // kept alive by this reference until the picture is written
@@ -188,7 +199,57 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
             }
             if let d = depthData { try? d.write(to: dir.appendingPathComponent("depth/\(name).f32")) }
             if let c = confData { try? c.write(to: dir.appendingPathComponent("depth/\(name).conf")) }
+            if let d = smoothData { try? d.write(to: dir.appendingPathComponent("depth/\(name).sf32")) }
         }
+    }
+
+    // MARK: the phone's own 3D model
+
+    /// Writes every mesh piece in world coordinates (metres): vertices.f32 (x,y,z), faces.u32 (three corner numbers),
+    /// classes.u8 (one label per face: 0 none, 1 wall, 2 floor, 3 ceiling, 4 table, 5 seat, 6 window, 7 door).
+    static func writeMesh(_ anchors: [ARMeshAnchor], to dir: URL) -> [String: Any] {
+        var verts: [Float] = [], faces: [UInt32] = [], classes: [UInt8] = []
+        for a in anchors {
+            let g = a.geometry; let base = UInt32(verts.count / 3)
+            let vp = g.vertices.buffer.contents().advanced(by: g.vertices.offset)
+            for i in 0..<g.vertices.count {
+                let v = vp.advanced(by: i * g.vertices.stride).assumingMemoryBound(to: (Float, Float, Float).self).pointee
+                let w = a.transform * simd_float4(v.0, v.1, v.2, 1)
+                verts.append(w.x); verts.append(w.y); verts.append(w.z)
+            }
+            let fp = g.faces.buffer.contents(); let per = g.faces.indexCountPerPrimitive; let bytes = g.faces.bytesPerIndex
+            for i in 0..<(g.faces.count * per) {
+                let p = fp.advanced(by: i * bytes)
+                faces.append(base + (bytes == 4 ? p.assumingMemoryBound(to: UInt32.self).pointee : UInt32(p.assumingMemoryBound(to: UInt16.self).pointee)))
+            }
+            if let c = g.classification {
+                let cp = c.buffer.contents().advanced(by: c.offset)
+                for i in 0..<g.faces.count { classes.append(i < c.count ? cp.advanced(by: i * c.stride).assumingMemoryBound(to: UInt8.self).pointee : 0) }
+            } else { classes.append(contentsOf: [UInt8](repeating: 0, count: g.faces.count)) }
+        }
+        try? verts.withUnsafeBufferPointer { Data(buffer: $0) }.write(to: dir.appendingPathComponent("vertices.f32"))
+        try? faces.withUnsafeBufferPointer { Data(buffer: $0) }.write(to: dir.appendingPathComponent("faces.u32"))
+        try? Data(classes).write(to: dir.appendingPathComponent("classes.u8"))
+        return ["pieces": anchors.count, "vertices": verts.count / 3, "faces": faces.count / 3, "labelled": !classes.isEmpty && classes.contains { $0 != 0 }]
+    }
+
+    /// A flat surface the phone found (floor, wall, table top...), with where it is and how big.
+    static func describe(_ p: ARPlaneAnchor) -> [String: Any] {
+        var m: [Float] = []
+        for r in 0..<4 { for c in 0..<4 { m.append(p.transform[c][r]) } }
+        var kind = "none"
+        switch p.classification {
+        case .wall: kind = "wall"
+        case .floor: kind = "floor"
+        case .ceiling: kind = "ceiling"
+        case .table: kind = "table"
+        case .seat: kind = "seat"
+        case .window: kind = "window"
+        case .door: kind = "door"
+        default: kind = "none"
+        }
+        return ["alignment": p.alignment == .horizontal ? "horizontal" : "vertical", "kind": kind, "pose": m,
+                "center": [p.center.x, p.center.y, p.center.z], "size": [p.planeExtent.width, p.planeExtent.height], "turn": p.planeExtent.rotationOnYAxis]
     }
 
     func session(_ session: ARSession, didFailWithError error: Error) {
