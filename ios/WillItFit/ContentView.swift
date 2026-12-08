@@ -54,9 +54,9 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 12) {
                     // the coloured header: logo, greeting and what the app is for
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Wordmark(size: 34, onDark: true)
                             Spacer()
@@ -64,12 +64,9 @@ struct HomeView: View {
                                 Image(systemName: "person.crop.circle.fill").font(.system(size: 30)).foregroundStyle(.white.opacity(0.92))
                             }.accessibilityLabel("Account and settings")
                         }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(greeting).font(.system(.title2, design: .rounded).weight(.bold)).foregroundStyle(.white)
-                            Text("Know it fits before you carry it.").font(.subheadline).foregroundStyle(.white.opacity(0.85))
-                        }
+                        Text(greeting).font(.system(.title3, design: .rounded).weight(.bold)).foregroundStyle(.white.opacity(0.95))
                     }
-                    .padding(.horizontal, 20).padding(.top, topInset + 8).padding(.bottom, 20)
+                    .padding(.horizontal, 20).padding(.top, topInset + 6).padding(.bottom, 18)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
                         LinearGradient(colors: [Brand.heroTop, Brand.heroBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -78,65 +75,68 @@ struct HomeView: View {
                             .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30, style: .continuous))
                     )
 
-                  VStack(spacing: 14) {
+                  VStack(spacing: 12) {
                     Card(title: nil) {
                         StepTitle(number: 1, title: "What are you moving?")
-                        if store.lib.items.isEmpty { Text("Add the item with its size. You can read the size straight from a shop screenshot.").font(.subheadline).foregroundStyle(.secondary) }
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 10) {
                                 ForEach(store.lib.items) { it in
                                     Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { pickedItem = it.id } } label: {
-                                        VStack(alignment: .leading, spacing: 6) {
-                                            Thumb(item: it, side: 74)
-                                                .overlay(alignment: .topTrailing) {
-                                                    if pickedItem == it.id { Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(Brand.onOrange, Brand.orange).padding(4) }
-                                                }
-                                            Text(it.title).font(.footnote.weight(.semibold)).lineLimit(1)
-                                            Text(it.hasSize ? "\(unit.text(it.w)) wide" : "No size").font(.caption2).foregroundStyle(.secondary)
+                                        HStack(spacing: 10) {
+                                            Thumb(item: it, side: 42)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(it.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                                Text(it.hasSize ? "\(unit.text(it.w)) wide" : "No size").font(.caption2).foregroundStyle(.secondary)
+                                            }
+                                            if pickedItem == it.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.onOrange, Brand.orange) }
                                         }
-                                        .frame(width: 92, alignment: .leading).padding(8)
+                                        .padding(.vertical, 8).padding(.leading, 8).padding(.trailing, 12)
                                         .background(pickedItem == it.id ? Brand.orange.opacity(0.14) : Brand.tealSoft.opacity(0.5))
-                                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(pickedItem == it.id ? Brand.orange : Color.clear, lineWidth: 2))
-                                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                        .scaleEffect(pickedItem == it.id ? 1.0 : 0.96)
+                                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(pickedItem == it.id ? Brand.orange : Color.clear, lineWidth: 2))
+                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     }
                                     .buttonStyle(.plain)
                                 }
                                 Button { addingItem = true } label: {
-                                    VStack(spacing: 8) { Image(systemName: "plus.circle.fill").font(.system(size: 32)); Text("Add item").font(.footnote.weight(.semibold)) }
-                                        .frame(width: 92, height: 124).foregroundStyle(Brand.teal)
-                                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Brand.teal.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+                                    HStack(spacing: 8) { Image(systemName: "plus.circle.fill").font(.system(size: 24)); Text(store.lib.items.isEmpty ? "Add your first item" : "Add item").font(.subheadline.weight(.semibold)) }
+                                        .padding(.horizontal, 14).frame(height: 58).foregroundStyle(Brand.teal)
+                                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Brand.teal.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
                                 }
                                 .buttonStyle(.plain)
                             }
-                            .padding(.vertical, 2)
+                            .padding(.vertical, 2).padding(.horizontal, 1)
                         }
                     }
 
                     Card(title: nil) {
                         StepTitle(number: 2, title: "Which way does it go?")
-                        if store.captures.isEmpty { Text("Open every door, then walk the way the item will travel while the app films. Hold the phone however is comfortable.").font(.subheadline).foregroundStyle(.secondary) }
-                        ForEach(store.captures) { c in
-                            Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { pickedRoute = c.id } } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill").font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(pickedRoute == c.id ? Brand.onOrange : Brand.teal).frame(width: 36, height: 36)
-                                        .background(pickedRoute == c.id ? Brand.orange : Brand.tealSoft).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(store.routeName(c.id)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                        Text(store.placeName(store.lib.routes[c.id]?.placeId) ?? "No place set").font(.caption).foregroundStyle(.secondary)
+                        if !store.captures.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(store.captures) { c in
+                                        Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { pickedRoute = c.id } } label: {
+                                            HStack(spacing: 10) {
+                                                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill").font(.system(size: 15, weight: .semibold))
+                                                    .foregroundStyle(pickedRoute == c.id ? Brand.onOrange : Brand.teal).frame(width: 42, height: 42)
+                                                    .background(pickedRoute == c.id ? Brand.orange : Brand.tealSoft).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(store.routeName(c.id)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                                    Text(store.placeName(store.lib.routes[c.id]?.placeId) ?? "No place set").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                                }
+                                                if let it = item, let r = store.result(route: c.id, item: it.id) { Image(systemName: Brand.symbol(r.verdict)).foregroundStyle(Brand.colour(r.verdict)) }
+                                            }
+                                            .padding(.vertical, 8).padding(.leading, 8).padding(.trailing, 12)
+                                            .background(pickedRoute == c.id ? Brand.orange.opacity(0.12) : Brand.tealSoft.opacity(0.5))
+                                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(pickedRoute == c.id ? Brand.orange : Color.clear, lineWidth: 2))
+                                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        }
+                                        .buttonStyle(.plain)
                                     }
-                                    Spacer()
-                                    if let it = item, let r = store.result(route: c.id, item: it.id) { Image(systemName: Brand.symbol(r.verdict)).foregroundStyle(Brand.colour(r.verdict)) }
                                 }
-                                .padding(10)
-                                .background(pickedRoute == c.id ? Brand.orange.opacity(0.12) : Color.clear)
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(pickedRoute == c.id ? Brand.orange.opacity(0.8) : Color.gray.opacity(0.18), lineWidth: pickedRoute == c.id ? 1.5 : 1))
-                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .padding(.vertical, 2).padding(.horizontal, 1)
                             }
-                            .buttonStyle(.plain)
                         }
-                        FilmButton { filming = true }.padding(.top, 2)
+                        FilmButton { filming = true }
                     }
 
                     if let it = item, let rt = route {
@@ -150,7 +150,7 @@ struct HomeView: View {
                             .buttonStyle(BigButton()).disabled(uploader.busy.contains(rt.id) || !it.hasSize)
                     } else {
                         Button {} label: { Label("Check the fit", systemImage: "checkmark.seal.fill") }.buttonStyle(BigButton()).disabled(true)
-                        Text("Choose an item and a route first.").font(.footnote).foregroundStyle(.secondary)
+                        Text(store.captures.isEmpty ? "Add an item, then film the way in." : "Choose an item and a route first.").font(.footnote).foregroundStyle(.secondary)
                     }
                   }
                   .padding(.horizontal, 16).padding(.bottom, 20)
@@ -209,16 +209,17 @@ struct ResultSummary: View {
     let unit: LengthUnit
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: Brand.symbol(result.verdict)).font(.system(size: 34)).foregroundStyle(Brand.colour(result.verdict))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(result.headline).font(.title3.bold()).foregroundStyle(.primary)
-                Text(unit.rewrite(result.detail)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            Image(systemName: Brand.symbol(result.verdict)).font(.system(size: 30)).foregroundStyle(Brand.colour(result.verdict))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.headline).font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(.primary)
+                Text(unit.rewrite(result.detail)).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
             }
             Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+            Text("Details").font(.footnote.weight(.semibold)).foregroundStyle(Brand.colour(result.verdict))
+            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
         }
-        .padding(16).background(LinearGradient(colors: [Brand.colour(result.verdict).opacity(0.22), Brand.colour(result.verdict).opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Brand.colour(result.verdict).opacity(0.6), lineWidth: 1.5)).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, 14).padding(.vertical, 12).background(LinearGradient(colors: [Brand.colour(result.verdict).opacity(0.22), Brand.colour(result.verdict).opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Brand.colour(result.verdict).opacity(0.6), lineWidth: 1.5)).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .transition(.scale(scale: 0.95).combined(with: .opacity))
     }
 }

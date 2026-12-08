@@ -65,11 +65,11 @@ struct Card<Content: View>: View {
     var title: String?
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if let t = title { Text(t).font(.headline).foregroundStyle(Brand.teal) }
             content
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.card).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Brand.cardEdge, lineWidth: 1))
         .shadow(color: .black.opacity(0.07), radius: 14, y: 6)
@@ -80,7 +80,7 @@ struct BigButton: ButtonStyle {
     var colour: Color = Brand.orange
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(.headline, design: .rounded).weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 16)
+        configuration.label.font(.system(.headline, design: .rounded).weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 14)
             .background(enabled ? AnyShapeStyle(LinearGradient(colors: [colour, colour.opacity(0.82)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.gray.opacity(0.35)))
             .foregroundStyle(enabled ? Brand.onOrange : Color.white)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
