@@ -16,7 +16,7 @@ for T in 0 1 2 4 3; do
 done
 xcrun simctl launch $SIM $BID -tab 0 -showResult 1 -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 5
 xcrun simctl io $SIM screenshot $OUT/result.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
-xcrun simctl launch $SIM $BID -tab 0 -showStyle 1 > /dev/null; sleep 5
+xcrun simctl launch $SIM $BID -tab 0 -showHowTo 1 > /dev/null; sleep 5
 xcrun simctl io $SIM screenshot $OUT/style.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
 xcrun simctl launch $SIM $BID -tab 0 -homeBottom 1 -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 5
 xcrun simctl io $SIM screenshot $OUT/home_bottom.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID

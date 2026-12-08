@@ -1,3 +1,4 @@
+import ARKit
 import SwiftUI
 
 struct ContentView: View {
@@ -66,7 +67,12 @@ struct HomeView: View {
                             .accessibilityLabel("Account and settings")
                     }
 
-                    if firstTime { HowItWorks() }
+                    if firstTime {
+                        NavigationLink { HowToView() } label: {
+                            Panel(padding: 0) { InfoRow(icon: "questionmark.circle", title: "New here?", detail: "See how WillItFit works in three steps.") }
+                        }
+                        .buttonStyle(.plain)
+                    }
 
                     // the item: pick one you have, add a new one, or start from a common one
                     VStack(alignment: .leading, spacing: 10) {
@@ -158,49 +164,30 @@ struct HomeView: View {
                         else if !(item?.hasSize ?? true) { Text("This item has no size yet. Add it under Items.").font(.footnote).foregroundStyle(Brand.soft) }
                     }
 
-                    // the answer
-                    if let r = result, let it = item, let rt = route {
-                        NavigationLink { ResultView(server: server, walk: rt.id, result: r, itemName: it.title, routeName: store.routeName(rt.id)) } label: {
-                            Panel {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: Brand.symbol(r.verdict)).font(.title2).foregroundStyle(Brand.colour(r.verdict)).accessibilityHidden(true)
-                                        Text(r.headline).font(Face.title).foregroundStyle(Brand.ink)
-                                        Spacer()
-                                        Text("Details").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
-                                    }
-                                    if let g = FitGauge.from(r, unit: unit) { g.id(r.detail) }
-                                    else { Text(unit.rewrite(r.detail)).font(.subheadline).foregroundStyle(Brand.soft).multilineTextAlignment(.leading) }
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    // worth knowing before buying
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Good to know").font(Face.heading).foregroundStyle(Brand.ink)
-                        Panel(padding: 0) {
-                            if let lim = Advice.routeLimit(store.lib.results, route: pickedRoute) {
-                                InfoRow(icon: "arrow.left.and.right", title: "Narrowest point on this route", detail: "\(unit.text(lim.0)), at the \(lim.1.lowercased()). Shop for things slimmer than this.", chevron: false)
-                                Rectangle().fill(Brand.line).frame(height: 1)
-                            }
-                            if let it = item {
-                                Button { editItem = it } label: {
-                                    if let p = it.price, p > 0 {
-                                        InfoRow(icon: "dollarsign.circle", title: "If it does not fit", detail: "The usual restocking fee on a $\(Int(p.rounded())) item is $\(Int((p * Advice.feeLow).rounded())) to $\(Int((p * Advice.feeHigh).rounded())).")
-                                    } else {
-                                        InfoRow(icon: "dollarsign.circle", title: "What could a failed delivery cost?", detail: "Add the price of \(it.title) to see the usual restocking fee.")
+                    // the most recent answer
+                    if let e = store.lib.history.first {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Last analysis").font(Face.heading).foregroundStyle(Brand.ink)
+                            NavigationLink { ResultView(server: server, walk: e.routeId, result: e.result, itemName: e.itemName, routeName: e.routeName) } label: {
+                                Panel {
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        HStack(spacing: 10) {
+                                            Image(systemName: Brand.symbol(e.result.verdict)).font(.title2).foregroundStyle(Brand.colour(e.result.verdict)).accessibilityHidden(true)
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(e.result.headline).font(Face.title).foregroundStyle(Brand.ink)
+                                                Text("\(e.itemName), \(e.routeName)").font(.subheadline).foregroundStyle(Brand.soft).lineLimit(1)
+                                            }
+                                            Spacer(minLength: 8)
+                                            Text("Details").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal)
+                                        }
+                                        if let g = FitGauge.from(e.result, unit: unit) { g.id(e.id) }
+                                        else { Text(unit.rewrite(e.result.detail)).font(.subheadline).foregroundStyle(Brand.soft).multilineTextAlignment(.leading) }
                                     }
                                 }
-                                .buttonStyle(.plain)
-                                Rectangle().fill(Brand.line).frame(height: 1)
                             }
-                            NavigationLink { TipsView() } label: { InfoRow(icon: "lightbulb", title: "Movers' tips for tight doors", detail: "Seven ways to gain room when it is close.") }.buttonStyle(.plain)
+                            .buttonStyle(.plain)
                         }
                     }
-
-                    if !firstTime { HowItWorks() }
                 }
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
             }
@@ -227,8 +214,11 @@ struct HomeView: View {
             .navigationDestination(isPresented: $previewResult) {          // for our own preview script: open the newest answer
                 if let e = store.lib.history.first { ResultView(server: server, walk: e.routeId, result: e.result, itemName: e.itemName, routeName: e.routeName) }
             }
-            .navigationDestination(isPresented: $previewStyle) { StyleGuideView() }
-            .task { if UserDefaults.standard.bool(forKey: "showResult") { previewResult = true }; if UserDefaults.standard.bool(forKey: "showStyle") { previewStyle = true } }
+            .navigationDestination(isPresented: $previewStyle) { if UserDefaults.standard.bool(forKey: "showHowTo") { HowToView() } else { StyleGuideView() } }
+            .task {
+                if UserDefaults.standard.bool(forKey: "showResult") { previewResult = true }
+                if UserDefaults.standard.bool(forKey: "showStyle") || UserDefaults.standard.bool(forKey: "showHowTo") { previewStyle = true }
+            }
             #endif
         }
     }
@@ -364,18 +354,28 @@ struct MoreView: View {
                     }
                 }
                 Section {
+                    NavigationLink { HowToView() } label: { Label("How to use WillItFit", systemImage: "questionmark.circle") }
+                } header: { Text("Help") }
+                Section {
                     Button { measuring = true } label: { Label("Measure with the camera", systemImage: "ruler") }
                     if let d = last { LabeledContent("Last measurement", value: unit.text(d)) }
                     NavigationLink { TruckView() } label: { Label("Will it all fit in the truck?", systemImage: "truck.box") }
                     NavigationLink { TipsView() } label: { Label("Movers' tips for tight doors", systemImage: "lightbulb") }
                 } header: { Text("Tools") }
-                Section { NavigationLink { StyleGuideView() } label: { Label("How WillItFit looks", systemImage: "paintpalette") } }
                 Section {
                     Picker("Show sizes in", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.name).tag($0) } }
                     LabeledContent("Computer") {
                         TextField("http://192.168.1.10:8000", text: $server).multilineTextAlignment(.trailing).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                 } header: { Text("Settings") } footer: { Text("For now the filmed route is worked out on your own computer, on the same Wi-Fi as this phone.") }
+                Section {
+                    LabeledContent("Version", value: AppInfo.version)
+                    LabeledContent("Build", value: AppInfo.build)
+                    LabeledContent("Recording format", value: "willitfit-capture-2")
+                    LabeledContent("Depth sensor on this iPhone", value: AppInfo.hasDepth ? "Yes" : "No")
+                    LabeledContent("iOS", value: UIDevice.current.systemVersion)
+                    NavigationLink { StyleGuideView() } label: { Text("How WillItFit looks") }
+                } header: { Text("App info") } footer: { Text("WillItFit was made for CS 5330 Pattern Recognition and Computer Vision at Northeastern University. Answers are a guide from a phone walk-through, not a guarantee.") }
             }
             .brandList()
             .navigationTitle("More")
@@ -439,5 +439,47 @@ struct StyleGuideView: View {
         }
         .background(Brand.page)
         .navigationTitle("How WillItFit looks").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+enum AppInfo {
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0" }
+    static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1" }
+    static var hasDepth: Bool { ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) }
+}
+
+/// How to use the app: the three steps with their pictures, and how to film well.
+struct HowToView: View {
+    private let advice: [(String, String)] = [
+        ("door.left.hand.open", "Open every door on the way fully before you start, and leave them open."),
+        ("figure.walk", "Walk at a normal pace from the entrance to where the item will stand. Finish inside the room."),
+        ("iphone", "Hold the phone upright, the way you would to take a photo, pointing where you are going."),
+        ("lightbulb", "Turn the lights on. The camera measures better in a bright room."),
+        ("person.2", "Ask others to stay out of the way while you film."),
+    ]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HowItWorks()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Filming well").font(Face.heading).foregroundStyle(Brand.ink)
+                    Panel {
+                        VStack(alignment: .leading, spacing: 14) {
+                            ForEach(Array(advice.enumerated()), id: \.offset) { _, a in
+                                Label { Text(a.1).font(.body).foregroundStyle(Brand.ink) } icon: { Image(systemName: a.0).foregroundStyle(Brand.teal) }
+                            }
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Reading the answer").font(Face.heading).foregroundStyle(Brand.ink)
+                    Panel { FitGauge(opening: 79, spare: 8, verdict: "fits", unit: .cm) }
+                    Text("The two teal lines are the narrowest opening on your route. The orange block is your item. The number on the right is the room left on each side.").font(.subheadline).foregroundStyle(Brand.soft)
+                }
+            }
+            .padding(20)
+        }
+        .background(Brand.page)
+        .navigationTitle("How to use WillItFit").navigationBarTitleDisplayMode(.inline)
     }
 }
