@@ -31,7 +31,6 @@ struct ItemsView: View {
                 }
                 .onDelete { idx in for i in idx.map({ store.lib.items[$0] }) { store.deleteItem(i) } }
             }
-            .scrollContentBackground(.hidden).background(Brand.page)
             .navigationTitle("Items")
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { editing = Item() } label: { Label("Add item", systemImage: "plus") } } }
             .sheet(item: $editing) { it in ItemEditor(item: it) { store.upsert($0) } }

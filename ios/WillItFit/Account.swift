@@ -58,12 +58,12 @@ struct PlanPicker: View {
                             Text(p.name).font(.headline)
                             Spacer()
                             Text(p.price).font(.subheadline.weight(.semibold))
-                            Image(systemName: plan == p.id ? "checkmark.circle.fill" : "circle").foregroundStyle(plan == p.id ? Brand.orange : .secondary)
+                            Image(systemName: plan == p.id ? "checkmark.circle.fill" : "circle").foregroundStyle(plan == p.id ? Brand.teal : .secondary)
                         }
                         ForEach(p.points, id: \.self) { Label($0, systemImage: "checkmark").font(.footnote).foregroundStyle(.secondary) }
                     }
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Brand.card)
-                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(plan == p.id ? Brand.orange : Color.gray.opacity(0.3), lineWidth: plan == p.id ? 2 : 1)).clipShape(RoundedRectangle(cornerRadius: 16))
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color(.secondarySystemGroupedBackground))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(plan == p.id ? Brand.teal : Color(.separator), lineWidth: plan == p.id ? 2 : 1)).clipShape(RoundedRectangle(cornerRadius: 16))
                 }
                 .buttonStyle(.plain)
             }
@@ -86,8 +86,8 @@ struct OnboardingView: View {
                 if step == 0 {
                     VStack(spacing: 22) {
                         Spacer()
-                        Image("LogoMark").resizable().scaledToFit().frame(width: 150, height: 150)
-                        Wordmark(size: 40)
+                        Image("LogoMark").resizable().scaledToFit().frame(width: 96, height: 96).accessibilityHidden(true)
+                        Wordmark(size: 34)
                         Text("Find out whether it will get through the door before you carry it.").font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 12) {
                             Label("Add the item from a shop screenshot", systemImage: "photo.on.rectangle")
@@ -112,7 +112,7 @@ struct OnboardingView: View {
                     }.navigationTitle("Choose a plan")
                 }
             }
-            .background(Brand.page)
+            .background(Color(.systemGroupedBackground))
             .toolbar { if step > 0 { ToolbarItem(placement: .cancellationAction) { Button("Back") { step -= 1 } } } }
             .task { if account.notifyResults { let ok = await Notifier.allowed(); if !ok { account.notifyResults = false } } }
         }

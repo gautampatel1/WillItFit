@@ -103,7 +103,7 @@ struct MeasureView: View {
                 }
                 Spacer()
                 if let d = m.live {
-                    Text(unit.text(d)).font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
+                    Text(unit.text(d)).font(.largeTitle.bold().monospacedDigit())
                         .padding(.horizontal, 18).padding(.vertical, 8).background(.black.opacity(0.6)).foregroundStyle(.white).clipShape(Capsule())
                 }
                 Text(values.count >= labels.count ? "All measured." : (m.waitingForSecond ? "\(current): aim the dot at the other end and mark it." : (m.aimed ? "\(current): aim the dot at one end and mark it." : "Move the phone slowly so it can find the surfaces.")))

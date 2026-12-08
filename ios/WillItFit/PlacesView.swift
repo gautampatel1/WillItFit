@@ -30,7 +30,6 @@ struct PlacesView: View {
                     Section("Routes not in a place yet") { ForEach(loose) { RouteRow(route: $0) } }
                 }
             }
-            .scrollContentBackground(.hidden).background(Brand.page)
             .navigationTitle("Places")
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { newName = ""; adding = true } label: { Label("Add place", systemImage: "plus") } } }
             .alert("New place", isPresented: $adding) {
@@ -72,7 +71,7 @@ struct RouteRow: View {
             let done = store.lib.items.compactMap { it in store.result(route: route.id, item: it.id).map { (it, $0) } }
             ForEach(done, id: \.0.id) { it, r in
                 NavigationLink { ResultView(server: server, walk: route.id, result: r, itemName: it.title, routeName: store.routeName(route.id)) } label: {
-                    HStack { Text(it.title).font(.subheadline); Spacer(); VerdictChip(result: r) }
+                    HStack { Text(it.title).font(.subheadline); Spacer(); Label(r.headline, systemImage: Brand.symbol(r.verdict)).font(.subheadline).foregroundStyle(Brand.colour(r.verdict)) }
                 }
             }
             if let s = uploader.status[route.id] { HStack(spacing: 8) { if uploader.busy.contains(route.id) { ProgressView() }; Text(s).font(.footnote).foregroundStyle(.secondary) } }
@@ -190,35 +189,6 @@ struct OpeningEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { onSave(o); dismiss() }.disabled(o.width <= 0 || o.height <= 0) }
             }
             .fullScreenCover(isPresented: $measuring) { MeasureView(labels: ["Width", "Height"]) { v in if v.count == 2 { o.width = v[0]; o.height = v[1] } } }
-        }
-    }
-}
-
-// MARK: Tools
-
-struct ToolsView: View {
-    @EnvironmentObject var store: Store
-    @AppStorage("unit") private var unit = LengthUnit.cm
-    @State private var measuring = false
-    @State private var last: Double?
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Button { measuring = true } label: { Label("Measure something", systemImage: "ruler") }
-                    if let d = last { Text("Last measurement: \(unit.text(d))").font(.subheadline) }
-                } header: { Text("Camera tape measure") } footer: { Text("Aim the dot at each end and mark it. Best within a couple of metres, on surfaces with some texture.") }
-                Section {
-                    NavigationLink { TruckView() } label: { Label("Will it all fit in the truck?", systemImage: "truck.box.fill") }
-                } header: { Text("Moving day") }
-                Section("Units") {
-                    Picker("Show sizes in", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.name).tag($0) } }
-                }
-            }
-            .scrollContentBackground(.hidden).background(Brand.page)
-            .navigationTitle("Tools")
-            .fullScreenCover(isPresented: $measuring) { MeasureView(labels: ["Length"]) { v in last = v.first } }
         }
     }
 }

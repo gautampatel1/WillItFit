@@ -46,7 +46,6 @@ struct HistoryView: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden).background(Brand.page)
             .navigationTitle("History")
             .toolbar { if !store.lib.history.isEmpty { ToolbarItem(placement: .primaryAction) { Button("Clear") { confirming = true } } } }
             .confirmationDialog("Remove every answer from the history?", isPresented: $confirming, titleVisibility: .visible) {
