@@ -24,6 +24,7 @@ class Scene:
         s = np.load(os.path.join(scene_dir, "scene.npz"), allow_pickle=True)
         self.dir = scene_dir; self.m = m
         self.images, self.pts, self.valid = s["images"], s["pts3d"], s["valid"]
+        if "see" in s.files: self.valid = self.valid | s["see"]          # phone walks: every depth reading good enough to tell what is in front of what
         self.K = s["intrinsics"].astype(np.float64); self.poses = s["poses"].astype(np.float64)
         self.names = [str(n) for n in s["names"]]
         self.n, self.H, self.W = self.images.shape[:3]
@@ -281,10 +282,14 @@ def _clip_near(P0, z0, P1, z1, near=25.0):
 
 def draw_route(S, img, f, v, ahead=(-50.0, 700.0)):
     """The walking line, laid on the floor ahead of the camera, hidden where a wall is in the way."""
-    c = S.m["cam"]; sel = np.where((S.s >= S.vs[v] + ahead[0]) & (S.s <= S.vs[v] + ahead[1]))[0]
+    c = S.m["cam"]; cs_ = S.s; here = S.vs[v]
+    if S.m.get("path") is not None:          # the straightened line that the map shows too
+        c = np.asarray(S.m["path"], float); cs_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))] * S.m["res"]
+        here = float(cs_[int(np.argmin(np.linalg.norm(c - S.vcam[v], axis=1)))])
+    sel = np.where((cs_ >= here + ahead[0]) & (cs_ <= here + ahead[1]))[0]
     if len(sel) < 2: return
     # resample every 10 cm for a smooth ribbon
-    t = np.arange(S.s[sel[0]], S.s[sel[-1]], 10.0); xs = np.interp(t, S.s[sel], c[sel, 0]); ys = np.interp(t, S.s[sel], c[sel, 1])
+    t = np.arange(cs_[sel[0]], cs_[sel[-1]], 10.0); xs = np.interp(t, cs_[sel], c[sel, 0]); ys = np.interp(t, cs_[sel], c[sel, 1])
     P = S.world(xs, ys, 0.0); uv, z = S.project(P, v); over = img.copy(); drew = False
     for i in range(len(t) - 1):
         if z[i] < 60 or z[i + 1] < 60: continue
@@ -436,7 +441,10 @@ def walk(scene_dir, m, marks, spot, foot, up_dim, verdict, margin, start, goal, 
                 draw_width(S, img, f, v, (a + b) / 2, n, wd, placed)
             if st["kind"] in ("start", "end", "turn"):
                 uv, z = S.project(S.world(st["x"], st["y"], 0.0), v)
-                if z[0] > 40:
+                d_ = S.seen_depth(v, uv[0]) if z[0] > 40 else np.nan
+                if np.isfinite(d_) and d_ < z[0] - 60:          # the place is behind a wall in this picture: say so instead of pinning the wall
+                    if st["kind"] in ("start", "end"): st["seen"] = False
+                elif z[0] > 40:
                     p = uv[0] * f; colr = {"start": GREEN, "end": RED, "turn": PURPLE}[st["kind"]]
                     if -50 < p[0] < img.shape[1] + 50 and 0 < p[1] < img.shape[0] + 200:
                         p[1] = min(p[1], img.shape[0] - 30)

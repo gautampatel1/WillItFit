@@ -45,13 +45,15 @@ def moved(S, radius=14.0, gap=4, need=120):
     return out
 
 
-def jamb_width(S, m, x_cell, y_cell, half_slab=9.0, reach=110.0):
+def jamb_width(S, m, x_cell, y_cell, half_slab=9.0, reach=110.0, across=None):
     """x_cell, y_cell: the doorway's place on the plan map (cells). Measures across the walking direction there."""
     c, d = _route(S); res = m["res"]; p = np.array([m["x0"] + x_cell * res, m["y0"] + y_cell * res])
     i = int(np.argmin(np.linalg.norm(c - p, axis=1))); j0 = int(np.searchsorted(d, d[i] - 45)); j1 = min(len(c) - 1, int(np.searchsorted(d, d[i] + 45)))
     t = c[j1] - c[max(0, j0)]; n = np.linalg.norm(t)
     if n < 15: return None
     t = t / n; ac = np.array([-t[1], t[0]]); best = None
+    if across is not None:          # the opening's own facing is known: measure along it, not across the walk
+        ac = np.asarray(across, float) / (np.linalg.norm(across) + 1e-9); t = np.array([ac[1], -ac[0]])
     for shift in (-20, -10, 0, 10, 20):                       # the opening is where the gap is narrowest along the walk
         o = c[i] + shift * t; al = (S["x"] - o[0]) * t[0] + (S["y"] - o[1]) * t[1]; sl = np.abs(al) < half_slab
         u = ((S["x"] - o[0]) * ac[0] + (S["y"] - o[1]) * ac[1])[sl]; h = S["h"][sl]; ws = []
@@ -83,7 +85,7 @@ def review(scene_dir, m, marks):
             shut.append({"at_m": round(float(ms[k]) / 100, 1), "x": float(mc[k, 0]), "y": float(mc[k, 1])})
     for q in marks:
         if q.get("kind") != "doorway" or q.get("at_m") is None: continue
-        j = jamb_width(S, m, q["x"], q["y"])
+        j = jamb_width(S, m, q["x"], q["y"], across=q["dir"] if q.get("squared") else None)
         if j and abs(j["width"] - q["width"]) > 12.0:
             q["width_unsure"] = True; q["jamb_width"] = j["width"]            # the two ways of measuring disagree: keep the map's value, flagged
         elif j and j["bands"] >= 5 and j["spread"] <= 4.0 and j["width"] <= 200:

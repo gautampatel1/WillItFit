@@ -430,10 +430,74 @@ def landmarks(m, route=None):
     return doors + out
 
 
+def _cast(blocked, p, n, res, max_cm=400.0):
+    """Cells walked from p along n until something blocks the way."""
+    k = 0
+    while k * res < max_cm and not _hit(blocked, p + n * (k + 1)): k += 1
+    return k
+
+
+def refine_doorways(m, marks, turn_deg=40, reach_cm=45.0):
+    """Measure each doorway squarely. A walker rarely crosses a doorway at a right angle, and a width taken
+    across the walking direction is then too wide and the opening is drawn askew. Here the measuring line is
+    turned and slid along the walk until the gap is narrowest: that is the opening, its jambs and its facing."""
+    blocked = blocked_for_height(m, 100.0); res = m["res"]; r = np.asarray(m["cam"], float)
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))] * res
+    for q in marks:
+        if q.get("kind") != "doorway" or q.get("at_m") is None: continue
+        best = None
+        for i in np.where(np.abs(s - q["at_m"] * 100.0) <= reach_cm)[0]:
+            j0, j1 = max(0, i - 3), min(len(r) - 1, i + 3); t = r[j1] - r[j0]; n_ = np.linalg.norm(t)
+            if n_ < 1e-6 or _hit(blocked, r[i]): continue
+            base = np.array([-t[1], t[0]]) / n_
+            for deg in range(-turn_deg, turn_deg + 1, 5):
+                a_ = np.radians(deg); n = np.array([base[0] * np.cos(a_) - base[1] * np.sin(a_), base[0] * np.sin(a_) + base[1] * np.cos(a_)])
+                k1, k2 = _cast(blocked, r[i], n, res), _cast(blocked, r[i], -n, res); w = (k1 + k2 + 1) * res
+                if k1 * res >= 400 or k2 * res >= 400: continue          # open on one side: not an opening
+                if best is None or w < best[0]: best = (w, r[i] + n * (k1 - k2) / 2.0, n, float(s[i]))
+        if best is None or not (45.0 <= best[0] <= q["width"] + 2.5): continue
+        w, c, n, at = best
+        q.update(askew_width=float(q["width"]), width=float(w), x=float(c[0]), y=float(c[1]), dir=[float(n[0]), float(n[1])], at_m=at / 100.0, squared=True)
+        if "text" in q: q["text"] = q["text"].rsplit("about", 1)[0] + f"about {w:.0f} cm"
+    return marks
+
+
+def display_path(m, clear_cm=25.0, hop_cm=300.0):
+    """The walk as it is SHOWN: the same way through, without the walker's sway. Long wobbles are pulled straight
+    wherever a straight line keeps at least the room the walker had, then the corners are rounded.
+    Measurements never use this line; they use the real walk."""
+    if m.get("path") is not None: return m["path"]
+    r = np.asarray(m["cam"], float); res = m["res"]
+    if len(r) < 4: m["path"] = r; return r
+    blocked = blocked_for_height(m, 100.0); dt = ndimage.distance_transform_edt(~blocked) * res; ny, nx = blocked.shape
+    def room(pp):
+        x = np.clip(np.round(pp[:, 0]).astype(int), 0, nx - 1); y = np.clip(np.round(pp[:, 1]).astype(int), 0, ny - 1); return dt[y, x]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(r, axis=0), axis=1))] * res; own = room(r)
+    keep = [0]; i = 0
+    while i < len(r) - 1:
+        j = i + 1
+        for k in range(len(r) - 1, i + 1, -1):
+            if s[k] - s[i] > hop_cm: continue
+            n = max(2, int(np.linalg.norm(r[k] - r[i]) * res / 5.0)); seg = r[i] + (r[k] - r[i]) * np.linspace(0, 1, n)[:, None]
+            if room(seg).min() >= min(clear_cm, own[i:k + 1].min()) - 1e-6: j = k; break
+        keep.append(j); i = j
+    q = r[keep]; sq = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))] * res
+    t = np.arange(0, sq[-1] + 1e-6, 10.0); P = np.stack([np.interp(t, sq, q[:, 0]), np.interp(t, sq, q[:, 1])], 1)
+    for _ in range(2):          # round the corners: a 50 cm running mean, ends held
+        k = 5; pad = np.r_[np.repeat(P[:1], k // 2, 0), P, np.repeat(P[-1:], k // 2, 0)]
+        P = np.stack([np.convolve(pad[:, 0], np.ones(k) / k, "valid"), np.convolve(pad[:, 1], np.ones(k) / k, "valid")], 1)
+    m["path"] = P; return P
+
+
+PHONE_END_INSET = 30.0       # cm: a phone walk is trusted right up to where the person stopped
+
+
 def endpoints(m, inset=100.0):
     """Start and goal: the points one metre in from each end of the walked route
-    (the floor behind the walker at the very start and end is never seen)."""
+    (the floor behind the walker at the very start and end is never seen). A walk filmed in the phone app
+    ends where the person stopped, so the item is taken all the way in."""
     if m.get("endpoints") is not None: return m["endpoints"]
+    if m.get("swept") is not None: inset = PHONE_END_INSET
     c = m["cam"]; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))] * m["res"]
     i0 = int(np.searchsorted(d, min(inset, d[-1] * 0.2))); i1 = int(np.searchsorted(d, max(d[-1] - inset, d[-1] * 0.8)))
     return c[i0], c[min(i1, len(c) - 1)]

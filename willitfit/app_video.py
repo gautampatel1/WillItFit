@@ -150,6 +150,9 @@ def _marks(sid: str, m) -> list:
     if "_marks" not in m:
         from .recon import scene_planner as sp
         marks = sp.landmarks(m, m["cam"])
+        if m.get("swept") is not None:          # a phone walk: measure each doorway squarely, not across the walking direction
+            try: sp.refine_doorways(m, marks)
+            except Exception: pass
         try:
             from .recon import door_check as dc
             m["shut"] = dc.review(_dir(sid), m, marks)
@@ -338,6 +341,9 @@ def check(sid: str, dims, label="Item", carriers=True, scale_override=None, kind
         cw.append(f"The two 3D reconstructions of this video disagree by {model_gap:.0f} cm on the room to spare, so at least one of them is wrong here. Measure the tightest spot with a tape.")
     elif model_gap is not None and model_gap > 4.0:
         cw.append(f"The two 3D reconstructions of this video differ by {model_gap:.0f} cm on the room to spare; the tighter one is used and the doubt is widened.")
+    if m.get("swept") is not None:
+        try: sp.display_path(m)          # the straightened line shown on the map and in the pictures
+        except Exception: pass
     try: _marks(sid, m)
     except Exception: pass
     for z in m.get("shut", []):
@@ -388,7 +394,7 @@ def check(sid: str, dims, label="Item", carriers=True, scale_override=None, kind
             info = _map_info(walk, foot, verdict, label, m["res"])
             info["pins"] = [mv(q) for q in info["pins"]]
             if info.get("item"): info["item"] = mv(info["item"])
-            pic, _ = sm.picture(mm, m["cam"] - sh, st0 - sh, go0 - sh, mv(spot) if spot else None, marks=[mv(x) for x in marks], info=info)
+            pic, _ = sm.picture(mm, (sp.display_path(m) if m.get("swept") is not None else m["cam"]) - sh, st0 - sh, go0 - sh, mv(spot) if spot else None, marks=[mv(x) for x in marks], info=info)
             photo = _jpg(pic)
     except Exception:
         photo = None
