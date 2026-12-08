@@ -102,7 +102,21 @@ struct HomeView: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        Button { filming = true } label: { Label("Film a new route", systemImage: "video.fill").font(.subheadline.weight(.semibold)) }.tint(Brand.teal)
+                        Button { filming = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "video.fill").font(.system(size: 24, weight: .semibold))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Film a new route").font(.title3.weight(.bold))
+                                    Text("Walk the way in once while the app films").font(.footnote).opacity(0.85)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.headline)
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 16).frame(maxWidth: .infinity)
+                            .background(Brand.teal).foregroundStyle(Brand.page)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        .buttonStyle(.plain).padding(.top, 4)
                     }
 
                     if let it = item, let rt = route {
