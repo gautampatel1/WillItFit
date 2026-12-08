@@ -1,0 +1,84 @@
+"""What the phone app talks to. A walk arrives file by file (see app.py), then:
+    start(id)          work out the answer in the background
+    status(id)         where it has got to, and the answer when it is ready
+    file(id, name)     one of the answer's pictures
+Everything is kept under data/captures/<id>/.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import threading
+import traceback
+from pathlib import Path
+
+HEADLINE = {"fits": "It fits", "manoeuvre": "It fits with a manoeuvre", "unsure": "Too close to call", "no": "It will not fit", "bad_video": "Cannot tell from this walk"}
+_running = set(); _lock = threading.Lock()
+
+
+def _dir(cid):
+    from . import app_video as av
+    return av.DATA / "captures" / cid
+
+
+def _say(cid, **kw):
+    f = _dir(cid) / "status.json"; cur = json.loads(f.read_text()) if f.exists() else {}
+    cur.update(kw); f.write_text(json.dumps(cur))
+
+
+def _work(cid, product=None):
+    from . import app_video as av
+    from .recon import capture_scene as cs
+    d = _dir(cid)
+    try:
+        _say(cid, state="working", step="Building the 3D scene from the phone's depth")
+        info = cs.build(d); p = product or info.get("product") or {}
+        dims = [float(p.get("width_cm") or 0), float(p.get("depth_cm") or 0), float(p.get("height_cm") or 0)]
+        if min(dims) <= 0:
+            _say(cid, state="needs_size", step="Enter the item's width, depth and height, then check again"); return
+        _say(cid, state="working", step="Checking the route for your item")
+        with av._lock: av._map_cache.pop(f"captures/{cid}", None)
+        c = av.check(f"captures/{cid}", dims, p.get("name") or "Your item", True)
+        pics = []
+        if c.get("map_jpg"): (d / "map.jpg").write_bytes(base64.b64decode(c["map_jpg"]))
+        for i, w in enumerate(c.get("walk") or []):
+            if w.get("jpg"):
+                (d / f"walk_{i}.jpg").write_bytes(base64.b64decode(w["jpg"])); pics.append({"name": f"walk_{i}.jpg", "tight": bool(w.get("tight")), "title": w.get("title") or ""})
+        m = float(c["margin"]); v = c["verdict"]; item = p.get("name") or "Your item"
+        if v == "bad_video": detail = "This walk could not be judged. " + " ".join(c.get("capture_warnings") or [])[:400]
+        elif m >= 0: detail = f"{item}: about {m:.0f} cm to spare at the tightest spot."
+        else: detail = f"{item}: about {abs(m):.0f} cm too big at the tightest spot."
+        res = {"verdict": v, "headline": HEADLINE.get(v, v), "detail": detail, "room_to_spare_cm": round(m, 1), "doubt_cm": c.get("doubt_cm"),
+               "confidence_pct": None if v == "bad_video" else round(float(c.get("p_fit") or 0) * 100), "carry": c.get("carry"), "route_m": c.get("route_m"),
+               "steps": [{"at_m": s["at_m"], "text": s["text"], "tight": bool(s.get("tight"))} for s in c.get("steps") or []],
+               "doorways": c.get("door_list") or [], "warnings": c.get("capture_warnings") or [], "pictures": pics, "map": "map.jpg" if (d / "map.jpg").exists() else None,
+               "item": {"name": item, "width_cm": dims[0], "depth_cm": dims[1], "height_cm": dims[2]}, "walked_m": info.get("walked_m"), "frames": info.get("frames")}
+        (d / "result.json").write_text(json.dumps(res, indent=1)); _say(cid, state="done", step="Done")
+    except Exception as e:
+        (d / "error.txt").write_text(traceback.format_exc()); _say(cid, state="error", step=f"{type(e).__name__}: {e}")
+    finally:
+        with _lock: _running.discard(cid)
+
+
+def start(cid, product=None):
+    d = _dir(cid)
+    if not (d / "meta.json").exists(): return {"error": "this walk has not arrived"}
+    with _lock:
+        if cid in _running: return {"ok": True, "already": True}
+        _running.add(cid)
+    _say(cid, state="working", step="Starting")
+    threading.Thread(target=_work, args=(cid, product), daemon=True).start(); return {"ok": True}
+
+
+def status(cid):
+    d = _dir(cid); f = d / "status.json"
+    if not f.exists(): return {"state": "unknown", "step": "Nothing received for this walk yet"}
+    s = json.loads(f.read_text())
+    if s.get("state") == "done" and (d / "result.json").exists(): s["result"] = json.loads((d / "result.json").read_text())
+    return s
+
+
+def file(cid, name):
+    f = (_dir(cid) / Path(name).name)
+    if f.suffix.lower() != ".jpg" or not f.exists(): raise FileNotFoundError(name)
+    return f.read_bytes()

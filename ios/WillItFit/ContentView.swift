@@ -7,7 +7,7 @@ struct SavedCapture: Identifiable {
 }
 
 struct ContentView: View {
-    @AppStorage("server") private var server = "http://192.168.1.10:8000"
+    @AppStorage("server") private var server = "http://10.0.0.249:8000"
     @AppStorage("itemName") private var itemName = ""
     @AppStorage("itemW") private var itemW = ""
     @AppStorage("itemD") private var itemD = ""
@@ -34,8 +34,9 @@ struct ContentView: View {
                 }
                 Section {
                     Button { filming = true } label: { Label("Film the route", systemImage: "video.fill").font(.headline) }
+                    .disabled((Double(itemW) ?? 0) <= 0 || (Double(itemD) ?? 0) <= 0 || (Double(itemH) ?? 0) <= 0)
                 } footer: {
-                    Text("Open every door first. Walk the way the item will travel, slowly, in one pass, with the floor and both walls in view.")
+                    Text("Enter the item's size first. Open every door. Walk the way the item will travel, slowly, in one pass, with the floor and both walls in view.")
                 }
                 Section("Saved walks") {
                     if captures.isEmpty { Text("None yet").foregroundStyle(.secondary) }
@@ -43,7 +44,14 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(c.id).font(.subheadline.monospaced())
                             Text("\(c.frames) frames" + (uploader.status[c.id].map { "  ·  " + $0 } ?? "")).font(.footnote).foregroundStyle(.secondary)
-                            Button("Send to the computer") { Task { await uploader.send(capture: c.url, to: server) } }.buttonStyle(.bordered)
+                            if let r = uploader.results[c.id] {
+                                NavigationLink { ResultView(server: server, walk: c.id, result: r) } label: { Label("See the result", systemImage: "checkmark.seal") }
+                                Button("Check again for the item above") { Task { await uploader.recheck(name: c.id, server: server, product: product) } }.buttonStyle(.bordered)
+                            } else if uploader.busy.contains(c.id) {
+                                ProgressView()
+                            } else {
+                                Button("Check this walk") { Task { await uploader.send(capture: c.url, to: server) } }.buttonStyle(.borderedProminent)
+                            }
                         }
                     }
                     .onDelete { idx in
@@ -58,7 +66,12 @@ struct ContentView: View {
             .navigationTitle("WillItFit")
             .onAppear(perform: reload)
             .fullScreenCover(isPresented: $filming) {
-                CaptureView(product: product) { DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { reload() } }
+                CaptureView(product: product) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        reload()
+                        if let newest = captures.first { Task { await uploader.send(capture: newest.url, to: server) } }      // check it straight away
+                    }
+                }
             }
         }
     }

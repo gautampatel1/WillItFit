@@ -145,7 +145,13 @@ class Handler(BaseHTTPRequestHandler):
                 from urllib.parse import urlparse, parse_qs
                 from . import app_video as av
                 u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
-                if u.path == "/api/scenes": self._send(200, av.scenes())
+                if u.path == "/api/capture/status":
+                    from . import capture_api
+                    self._send(200, capture_api.status("".join(ch for ch in q["id"] if ch.isalnum() or ch in "_-")))
+                elif u.path == "/api/capture/file":
+                    from . import capture_api
+                    self._send(200, capture_api.file("".join(ch for ch in q["id"] if ch.isalnum() or ch in "_-"), q["name"]), "image/jpeg")
+                elif u.path == "/api/scenes": self._send(200, av.scenes())
                 elif u.path == "/api/scene": self._send(200, av.scene_info(q["id"]))
                 elif u.path == "/api/frame": self._send(200, av.frame_jpeg(q["id"], int(q.get("view", 0))), "image/jpeg")
                 elif u.path == "/api/job": self._send(200, av.job(q["id"]))
@@ -176,7 +182,11 @@ class Handler(BaseHTTPRequestHandler):
                     if not rel or root not in dst.parents: return self._send(400, {"error": "bad path"})
                     dst.parent.mkdir(parents=True, exist_ok=True); dst.write_bytes(body); return self._send(200, {"ok": True, "bytes": len(body)})
                 if u.path == "/api/capture/done":
-                    root.mkdir(parents=True, exist_ok=True); (root / "received.txt").write_text("complete"); return self._send(200, {"ok": True})
+                    from . import capture_api
+                    root.mkdir(parents=True, exist_ok=True); (root / "received.txt").write_text("complete"); return self._send(200, capture_api.start(cid))
+                if u.path == "/api/capture/check":          # same walk, a different item: body is {"name", "width_cm", "depth_cm", "height_cm"}
+                    from . import capture_api
+                    return self._send(200, capture_api.start(cid, json.loads(body or b"{}")))
                 return self._send(404, {"error": "not found"})
             req = json.loads(body)
             if self.path == "/api/video_check":
@@ -214,7 +224,7 @@ def main(port: int = 8000, open_browser: bool = True):
             print(f"Phone app: enter  http://{ip}:{port}  as the computer's address (same Wi-Fi). Other devices on this Wi-Fi can reach it too.")
         except Exception:
             print("Phone app: could not work out this computer's Wi-Fi address; look it up in Windows network settings.")
-    if open_browser:
+    if open_browser and os.environ.get("WIF_NO_BROWSER") != "1":
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     srv.serve_forever()
 
