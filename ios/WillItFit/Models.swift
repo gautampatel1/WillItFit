@@ -186,6 +186,21 @@ final class Store: ObservableObject {
     }
 }
 
+/// Common things people move, with a typical size to start from. The person replaces it with the size on the product page.
+struct Preset: Identifiable {
+    let name: String, icon: String, w: Double, d: Double, h: Double
+    var id: String { name }
+    static let all: [Preset] = [
+        Preset(name: "Sofa", icon: "sofa.fill", w: 212, d: 99, h: 94),
+        Preset(name: "Fridge", icon: "refrigerator.fill", w: 91, d: 74, h: 178),
+        Preset(name: "Dresser", icon: "cabinet.fill", w: 160, d: 50, h: 96),
+        Preset(name: "Queen mattress", icon: "bed.double.fill", w: 152, d: 25, h: 203),
+        Preset(name: "Washer", icon: "washer.fill", w: 69, d: 76, h: 99),
+        Preset(name: "Bookcase", icon: "books.vertical.fill", w: 80, d: 28, h: 202),
+    ]
+    var item: Item { var it = Item(); it.name = name; it.w = w; it.d = d; it.h = h; return it }
+}
+
 // MARK: advice
 
 enum Advice {

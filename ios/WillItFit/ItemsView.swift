@@ -63,6 +63,7 @@ struct LengthField: View {
 
 struct ItemEditor: View {
     @State var item: Item
+    var startNote: String? = nil
     var onSave: (Item) -> Void
     @AppStorage("unit") private var unit = LengthUnit.cm
     @Environment(\.dismiss) private var dismiss
@@ -110,6 +111,7 @@ struct ItemEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { onSave(item); dismiss() }.disabled(item.name.isEmpty && !item.hasSize) }
             }
             .onChange(of: picked) { _, new in if let p = new { Task { await load(p) } } }
+            .onAppear { if note == nil { note = startNote } }
             .fullScreenCover(isPresented: $measuring) {
                 MeasureView(labels: ["Width", "Depth", "Height"]) { v in
                     if v.count == 3 { item.w = v[0]; item.d = v[1]; item.h = v[2]; note = "Measured with the camera. Check the numbers look right." }
