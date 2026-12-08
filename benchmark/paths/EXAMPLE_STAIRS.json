@@ -1,0 +1,9 @@
+{
+  "path_id": "EXAMPLE_STAIRS",
+  "description": "Illustrative walk-up: front door, then an enclosed straight stair (13 risers) with a low soffit",
+  "segments": [
+    {"type": "doorway", "name": "front door", "clear_width": "P1.clear_width", "frame_height": "P1.frame_height"},
+    {"type": "stairs", "name": "stairs", "kind": "enclosed", "n_risers": 13,
+     "riser": "P2.riser", "tread": "P2.tread", "headroom": "P2.headroom", "clear_width": "P2.stair_width"}
+  ]
+}

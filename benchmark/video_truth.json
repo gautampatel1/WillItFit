@@ -1,0 +1,13 @@
+{
+ "about": "Routes with something true to compare the video pipeline against. Every change to the pipeline is scored on all of them (python -m willitfit.recon.eval_set). Add a route by adding an entry.",
+ "items": {"dresser": [160, 50, 96], "test box": [180, 60, 100]},
+ "cases": [
+  {"name": "IMG_9653 walk-through, bedroom door", "kind": "door", "scene": "walk1", "pick": "last", "lens": "wide",
+   "truth_room_to_spare_cm": {"dresser": 4.9, "test box": -0.2}, "truth_width_cm": 72.5, "truth_from": "depth-sensor scan (Room2.glb)"},
+  {"name": "IMG_8602 walk, bedroom door", "kind": "door", "scene": "uploads/walk_8602/sec0", "pick": "first", "lens": "normal",
+   "truth_room_to_spare_cm": {"dresser": 4.9, "test box": -0.2}, "truth_width_cm": 72.5, "truth_from": "depth-sensor scan (Room2.glb)"},
+  {"name": "Parking video, tape gaps", "kind": "tapes", "scene_dir": "data/S02r2/p0", "truth_file": "data/S02r2/p0_truth.json", "truth_from": "tape measure"},
+  {"name": "Edge trial, single sofa along the corridor", "kind": "outcome", "route": "uploads/edge_8607", "dims": [116.8, 88.9, 99.1], "label": "Single sofa",
+   "passed": true, "how": "tilted at the corridor doorway, stood on end at the front door", "truth_from": "carry video"}
+ ]
+}

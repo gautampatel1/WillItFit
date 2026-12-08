@@ -1,0 +1,221 @@
+{
+ "path_id": "S02",
+ "variant": "S02_P4_stairs_room2_worstcase",
+ "description": "Same, plus a full right-angle turn assumed between every pair of consecutive choke points (upper bound on difficulty).",
+ "segments": [
+  {
+   "type": "doorway",
+   "name": "Outdoor entrance",
+   "clear_width": "Outdoor_entrance.clear_width",
+   "frame_height": "Outdoor_entrance.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "House door",
+   "clear_width": "House_door.clear_width",
+   "frame_height": "House_door.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1",
+   "clear_width": "Stairs_1.clear_width",
+   "frame_height": "Stairs_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1 obstacle 1",
+   "clear_width": "Stairs_1_obstacle_1.clear_width",
+   "frame_height": "Stairs_1_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1 obstacle 2",
+   "clear_width": "Stairs_1_obstacle_2.clear_width",
+   "frame_height": "Stairs_1_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1 obstacle 3",
+   "clear_width": "Stairs_1_obstacle_3.clear_width",
+   "frame_height": "Stairs_1_obstacle_3.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 2",
+   "clear_width": "Stairs_2.clear_width",
+   "frame_height": "Stairs_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 2 obstacle 1",
+   "clear_width": "Stairs_2_obstacle_1.clear_width",
+   "frame_height": "Stairs_2_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stair door",
+   "clear_width": "Stair_door.clear_width",
+   "frame_height": "Stair_door.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Corridor obstacle 1",
+   "clear_width": "Corridor_obstacle_1.clear_width",
+   "frame_height": "Corridor_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Corridor obstacle 2",
+   "clear_width": "Corridor_obstacle_2.clear_width",
+   "frame_height": "Corridor_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Door 1",
+   "clear_width": "Door_1.clear_width",
+   "frame_height": "Door_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Entrance obstacle 1",
+   "clear_width": "Entrance_obstacle_1.clear_width",
+   "frame_height": "Entrance_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Entrance obstacle 2",
+   "clear_width": "Entrance_obstacle_2.clear_width",
+   "frame_height": "Entrance_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 2 obstacle 1",
+   "clear_width": "Room_2_obstacle_1.clear_width",
+   "frame_height": "Room_2_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 2 obstacle 3",
+   "clear_width": "Room_2_obstacle_3.clear_width",
+   "frame_height": "Room_2_obstacle_3.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 2 door",
+   "clear_width": "Room_2_door.clear_width",
+   "frame_height": "Room_2_door.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Outdoor entrance -> House door",
+   "arm_in": "Outdoor_entrance.clear_width",
+   "arm_out": "House_door.clear_width",
+   "clear_height": "House_door.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "House door -> Stairs 1",
+   "arm_in": "House_door.clear_width",
+   "arm_out": "Stairs_1.clear_width",
+   "clear_height": "Stairs_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stairs 1 -> Stairs 1 obstacle 1",
+   "arm_in": "Stairs_1.clear_width",
+   "arm_out": "Stairs_1_obstacle_1.clear_width",
+   "clear_height": "Stairs_1_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stairs 1 obstacle 1 -> Stairs 1 obstacle 2",
+   "arm_in": "Stairs_1_obstacle_1.clear_width",
+   "arm_out": "Stairs_1_obstacle_2.clear_width",
+   "clear_height": "Stairs_1_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stairs 1 obstacle 2 -> Stairs 1 obstacle 3",
+   "arm_in": "Stairs_1_obstacle_2.clear_width",
+   "arm_out": "Stairs_1_obstacle_3.clear_width",
+   "clear_height": "Stairs_1_obstacle_3.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stairs 1 obstacle 3 -> Stairs 2",
+   "arm_in": "Stairs_1_obstacle_3.clear_width",
+   "arm_out": "Stairs_2.clear_width",
+   "clear_height": "Stairs_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stairs 2 -> Stairs 2 obstacle 1",
+   "arm_in": "Stairs_2.clear_width",
+   "arm_out": "Stairs_2_obstacle_1.clear_width",
+   "clear_height": "Stairs_2_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stairs 2 obstacle 1 -> Stair door",
+   "arm_in": "Stairs_2_obstacle_1.clear_width",
+   "arm_out": "Stair_door.clear_width",
+   "clear_height": "Stair_door.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Stair door -> Corridor obstacle 1",
+   "arm_in": "Stair_door.clear_width",
+   "arm_out": "Corridor_obstacle_1.clear_width",
+   "clear_height": "Corridor_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Corridor obstacle 1 -> Corridor obstacle 2",
+   "arm_in": "Corridor_obstacle_1.clear_width",
+   "arm_out": "Corridor_obstacle_2.clear_width",
+   "clear_height": "Corridor_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Corridor obstacle 2 -> Door 1",
+   "arm_in": "Corridor_obstacle_2.clear_width",
+   "arm_out": "Door_1.clear_width",
+   "clear_height": "Door_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Door 1 -> Entrance obstacle 1",
+   "arm_in": "Door_1.clear_width",
+   "arm_out": "Entrance_obstacle_1.clear_width",
+   "clear_height": "Entrance_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Entrance obstacle 1 -> Entrance obstacle 2",
+   "arm_in": "Entrance_obstacle_1.clear_width",
+   "arm_out": "Entrance_obstacle_2.clear_width",
+   "clear_height": "Entrance_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Entrance obstacle 2 -> Room 2 obstacle 1",
+   "arm_in": "Entrance_obstacle_2.clear_width",
+   "arm_out": "Room_2_obstacle_1.clear_width",
+   "clear_height": "Room_2_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Room 2 obstacle 1 -> Room 2 obstacle 3",
+   "arm_in": "Room_2_obstacle_1.clear_width",
+   "arm_out": "Room_2_obstacle_3.clear_width",
+   "clear_height": "Room_2_obstacle_3.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Room 2 obstacle 3 -> Room 2 door",
+   "arm_in": "Room_2_obstacle_3.clear_width",
+   "arm_out": "Room_2_door.clear_width",
+   "clear_height": "Room_2_door.clear_height"
+  }
+ ]
+}

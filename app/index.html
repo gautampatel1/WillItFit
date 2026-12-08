@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WillItFit</title>
+<style>
+  :root{
+    --navy:#14213D; --ink:#1b2437; --paper:#FBFBF8; --card:#ffffff; --line:#e4e2da;
+    --orange:#F2A15E; --rust:#B4541A; --muted:#667085;
+    --ok:#1f7a4d; --ok-bg:#e6f4ec; --no:#a8321f; --no-bg:#fbe9e5; --warn:#8a5a00; --warn-bg:#fdf1d8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",Inter,system-ui,sans-serif}
+  header{background:var(--navy);color:#fff;padding:18px 32px;display:flex;align-items:baseline;gap:20px;flex-wrap:wrap}
+  .mark{font-size:28px;font-weight:700;letter-spacing:-.5px}
+  .mark span{color:var(--orange)}
+  header p{margin:0;color:#c9d1e3;font-size:15px}
+  nav{margin-left:auto;display:flex;gap:6px}
+  nav button{background:transparent;border:1px solid #3a4a70;color:#dfe5f3;padding:7px 16px;border-radius:20px;font:inherit;font-size:14px;cursor:pointer}
+  nav button.on{background:var(--orange);border-color:var(--orange);color:var(--navy);font-weight:600}
+  main{max-width:1180px;margin:0 auto;padding:28px 24px 60px;display:grid;grid-template-columns:340px 1fr;gap:26px}
+  @media(max-width:860px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+  h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+  label{display:block;font-size:14px;font-weight:600;margin:14px 0 5px}
+  select,input{width:100%;padding:10px 11px;border:1px solid #cfccc2;border-radius:9px;font:inherit;background:#fff;color:inherit}
+  .dims{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .dims small{display:block;color:var(--muted);font-size:12px;margin-bottom:3px}
+  .hint{color:var(--muted);font-size:13.5px;margin:7px 0 0}
+  .go{margin-top:20px;width:100%;padding:13px;border:0;border-radius:10px;background:var(--navy);color:#fff;font:inherit;font-weight:600;font-size:16px;cursor:pointer}
+  .go:disabled{opacity:.6;cursor:wait}
+  .seg{display:flex;gap:6px;margin-top:8px}
+  .seg button{flex:1;padding:8px;border:1px solid #cfccc2;background:#fff;border-radius:9px;font:inherit;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .empty{color:var(--muted);text-align:center;padding:70px 20px}
+  .verdict{display:flex;align-items:center;gap:18px;padding:20px 22px;border-radius:12px;margin-bottom:20px}
+  .verdict .big{font-size:34px;font-weight:700;letter-spacing:-.5px;line-height:1.1}
+  .verdict .sub{font-size:15px;margin-top:4px}
+  .v-fits{background:var(--ok-bg);color:var(--ok)} .v-no{background:var(--no-bg);color:var(--no)} .v-unsure{background:var(--warn-bg);color:var(--warn)}
+  .icon{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:700;color:#fff;flex:none}
+  .v-fits .icon{background:var(--ok)} .v-no .icon{background:var(--no)} .v-unsure .icon{background:var(--warn)}
+  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+  @media(max-width:640px){.facts{grid-template-columns:1fr}}
+  .fact{border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+  .fact b{display:block;font-size:24px;letter-spacing:-.3px}
+  .fact span{color:var(--muted);font-size:13.5px}
+  .meter{height:12px;border-radius:6px;background:linear-gradient(90deg,#d9534f 0 10%,#f0c36d 10% 90%,#3c9d6b 90%);position:relative;margin:8px 0 4px}
+  .meter i{position:absolute;top:-5px;width:4px;height:22px;background:var(--navy);border-radius:2px;transform:translateX(-2px)}
+  .scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:14.5px}
+  th{text-align:left;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+  td{padding:9px 10px;border-bottom:1px solid #f0eee7;vertical-align:top}
+  tr.tight td{background:#fff8ee}
+  .pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:600}
+  .p-ok{background:var(--ok-bg);color:var(--ok)} .p-no{background:var(--no-bg);color:var(--no)} .p-warn{background:var(--warn-bg);color:var(--warn)}
+  .note{background:#f3f1ea;border-radius:10px;padding:13px 16px;font-size:14px;margin-top:18px}
+  .note b{color:var(--rust)}
+  .rem{margin:0;padding-left:20px} .rem li{margin:4px 0}
+  .small{font-size:13px;color:var(--muted)}
+  .err{background:var(--no-bg);color:var(--no);padding:14px;border-radius:10px}
+  .spin{display:inline-block;width:18px;height:18px;border:3px solid #cfd5e3;border-top-color:var(--navy);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  section[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">Will<span>It</span>Fit</div>
+  <p>Will this piece of furniture make it to the room? Checked along the whole delivery path.</p>
+  <nav><button id="t-check" class="on">From tape measurements</button><button id="t-video">From a video</button><button id="t-trials">Carry trials</button></nav>
+</header>
+
+<section id="s-check">
+<main>
+  <div class="card">
+    <h2>1. Delivery path</h2>
+    <select id="path"></select>
+    <p class="hint" id="pathdesc"></p>
+
+    <h2 style="margin-top:24px">2. Item</h2>
+    <div class="seg"><button id="m-cat" class="on">From the list</button><button id="m-own">My own size</button></div>
+    <div id="cat"><label for="prod">Product</label><select id="prod"></select><p class="hint" id="proddims"></p></div>
+    <div id="own" hidden>
+      <label>Size in centimetres</label>
+      <div class="dims">
+        <div><small>Length</small><input id="L" type="number" min="1" value="180"></div>
+        <div><small>Depth</small><input id="D" type="number" min="1" value="60"></div>
+        <div><small>Height</small><input id="H" type="number" min="1" value="100"></div>
+      </div>
+    </div>
+    <button class="go" id="go">Check the fit</button>
+    <p class="hint">Path sizes come from tape measurements. Each one carries its own uncertainty, which is what the confidence is built from.</p>
+  </div>
+
+  <div class="card" id="out"><div class="empty">Pick a path and an item, then check the fit.</div></div>
+</main>
+</section>
+
+<section id="s-video" hidden>
+<main>
+  <div class="card">
+    <h2>1. Walk-through video or scan</h2>
+    <select id="scene"></select>
+    <label for="up" style="font-weight:400;color:var(--muted);font-size:13.5px">or add a new video (needs the graphics card on this computer)</label>
+    <input type="file" id="up" accept="video/*">
+    <p class="hint" id="upstat"></p>
+
+    <h2 style="margin-top:24px">2. Real-world size</h2>
+    <p class="hint" id="scalestat" style="margin-top:0"></p>
+    <button class="go" id="scalebtn" style="margin-top:8px;background:#fff;color:var(--navy);border:1px solid var(--navy);padding:9px">Override with a known length</button>
+
+    <h2 style="margin-top:24px">3. Item</h2>
+    <select id="vprod"></select>
+    <div class="dims" style="margin-top:8px">
+      <div><small>Length</small><input id="vL" type="number" min="1"></div>
+      <div><small>Depth</small><input id="vD" type="number" min="1"></div>
+      <div><small>Height</small><input id="vH" type="number" min="1"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:400;margin-top:14px"><input type="checkbox" id="vcar" checked style="width:auto"> Allow room for two people carrying it</label>
+    <label style="margin-top:14px">What kind of item is it?</label>
+    <select id="vkind"><option value="">A solid box shape (cabinet, dresser, appliance, boxed item)</option><option value="sofa">A sofa or armchair</option></select>
+    <div id="vdiagbox" style="display:none"><label style="margin-top:10px">Diagonal depth, in cm <span style="font-weight:400">(optional)</span></label>
+      <input id="vdiag" type="number" min="20" step="0.5" placeholder="for example 75">
+      <div class="hint">Lay a straight edge from the top of the back to the front of the arm. Measure from the bottom back corner straight to that edge. This is the number furniture shops call diagonal depth, and it decides whether a sofa can be hooked round a door.</div></div>
+    <button class="go" id="vgo">Check the fit</button>
+    <p class="hint">The video is turned into a floor map. The check asks whether the item can be moved from the start of the walk to the end, turning as needed.</p>
+  </div>
+  <div class="card" id="vout"><div class="empty">Pick a video and an item, then check the fit.</div></div>
+</main>
+</section>
+
+<section id="s-trials" hidden>
+<main style="grid-template-columns:1fr">
+  <div class="card">
+    <h2>Predicted against observed</h2>
+    <p class="hint" style="margin-bottom:14px">Every physical carry recorded so far, next to what the engine predicted for the same item and path.</p>
+    <div id="trials"><div class="empty"><span class="spin"></span>Loading trials</div></div>
+  </div>
+</main>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+let META=null, mode='cat';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct=p=>p>=0.995?'over 99%':p<=0.005?'under 1%':Math.round(p*100)+'%';
+const cm=(m,capped)=>(m>0?'+':'')+m.toFixed(1)+' cm'+(capped?' or more':'');
+
+async function init(){
+  META=await (await fetch('/api/meta')).json();
+  $('path').innerHTML=META.paths.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
+  $('prod').innerHTML=META.products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('path').onchange=showPath; $('prod').onchange=showProd; showPath(); showProd();
+}
+function showPath(){const p=META.paths.find(x=>x.id===$('path').value);$('pathdesc').textContent=`${p.n_segments} check points. ${p.description}`}
+function showProd(){const p=META.products.find(x=>x.id===$('prod').value);$('proddims').textContent=`${p.length} × ${p.depth} × ${p.height} cm (length × depth × height)`}
+function setMode(m){mode=m;$('m-cat').classList.toggle('on',m==='cat');$('m-own').classList.toggle('on',m==='own');$('cat').hidden=m!=='cat';$('own').hidden=m!=='own'}
+$('m-cat').onclick=()=>setMode('cat'); $('m-own').onclick=()=>setMode('own');
+function tab(t){for(const k of ['check','video','trials']){$('s-'+k).hidden=t!==k;$('t-'+k).classList.toggle('on',t===k)} if(t==='trials')loadTrials(); if(t==='video')loadScenes()}
+$('t-check').onclick=()=>tab('check'); $('t-trials').onclick=()=>tab('trials'); $('t-video').onclick=()=>tab('video');
+
+// ---------------------------------------------------------------- from a video
+let SC=[], scal=null;
+const jget=async u=>{const r=await fetch(u);const j=await r.json();if(j.error)throw new Error(j.error);return j};
+const jpost=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(j.error)throw new Error(j.error);return j};
+async function loadScenes(sel){
+  SC=await jget('/api/scenes');
+  $('scene').innerHTML=SC.length?SC.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''):'<option value="">No videos processed yet</option>';
+  if(sel)$('scene').value=sel;
+  if(!$('vprod').options.length){$('vprod').innerHTML=META.products.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');$('vprod').onchange=fillDims;fillDims()}
+  showScale();
+}
+function fillDims(){const p=META.products.find(x=>x.id===$('vprod').value);$('vL').value=p.length;$('vD').value=p.depth;$('vH').value=p.height}
+function showScale(){const x=SC.find(v=>v.id===$('scene').value);
+  $('scalestat').innerHTML=!x?'':x.scale?`Set by you from a known length of ${x.scale.true_cm} cm.`:'Worked out automatically from the doors the walk passes through. You can override it with a length you know.'}
+let scanPts=[], scanInfo=null;
+const isScan=()=>{const x=SC.find(v=>v.id===$('scene').value);return !!(x&&x.scan)};
+async function showScanPicker(){ const id=$('scene').value; scanPts=[]; 
+  $('vout').innerHTML='<div class="empty"><span class="spin"></span>Reading the scan</div>';
+  try{scanInfo=await jget('/api/scan_preview?id='+encodeURIComponent(id))}catch(e){$('vout').innerHTML=`<div class="err">Could not read this scan: ${esc(e.message)}</div>`;return}
+  const disp=Math.min(1,820/scanInfo.width), kk=scanInfo.px_per_cell*disp;      // screen pixels per map cell
+  $('vout').innerHTML=`<h2>Mark the route on your scan</h2><p class="hint" style="margin:0 0 10px">This is your scan seen from above, like a photo taken from the ceiling (${scanInfo.size_m[0].toFixed(1)} × ${scanInfo.size_m[1].toFixed(1)} m). Dark lines are walls, blue tags are doorways, and the bar in the corner is one metre. Click where the item <b>starts</b>, then where it must <b>end up</b>. After each click you are shown what you would see standing there, so you can be sure it is the right place.</p>${(scanInfo.warnings||[]).map(w=>`<div class="note" style="background:var(--warn-bg);margin:0 0 10px">${esc(w)}</div>`).join('')}
+   <div style="position:relative;display:inline-block"><img id="simg" src="data:image/jpeg;base64,${scanInfo.jpg}" width="${Math.round(scanInfo.width*disp)}" height="${Math.round(scanInfo.height*disp)}" style="display:block;border-radius:10px;cursor:crosshair"><svg id="ssvg" width="${Math.round(scanInfo.width*disp)}" height="${Math.round(scanInfo.height*disp)}" style="position:absolute;left:0;top:0;pointer-events:none"></svg></div><p class="hint" id="smsg">Step 1: click where the item starts.</p><div id="sroute"></div><div id="slook"></div>`;
+  $('simg').onclick=e=>{const r=$('simg').getBoundingClientRect(); if(scanPts.length>=2){scanPts=[];$('simg').src='data:image/jpeg;base64,'+scanInfo.jpg;$('sroute').innerHTML=''} scanPts.push([(e.clientX-r.left)/kk,(e.clientY-r.top)/kk]);
+    $('ssvg').innerHTML=scanPts.map((p,i)=>`<circle cx="${p[0]*kk}" cy="${p[1]*kk}" r="10" fill="${i?'#c8372d':'#3aa35c'}" stroke="#fff" stroke-width="3"/><rect x="${p[0]*kk-30}" y="${p[1]*kk-38}" width="60" height="22" rx="4" fill="${i?'#c8372d':'#3aa35c'}"/><text x="${p[0]*kk}" y="${p[1]*kk-22}" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">${i?'END':'START'}</text>`).join('');
+    const S0=scanPts[0], S1=scanPts[1], q=(p,t)=>`/api/scan_look?id=${encodeURIComponent(id)}&x=${p[0].toFixed(1)}&y=${p[1].toFixed(1)}`+(t?`&tx=${t[0].toFixed(1)}&ty=${t[1].toFixed(1)}`:'');
+    const views=[[S1?'At START, looking towards END':'Standing at START','#3aa35c',q(S0,S1)]]; if(S1)views.push(['Arriving at END','#c8372d',q(S1,[2*S1[0]-S0[0],2*S1[1]-S0[1]])]);
+    $('slook').innerHTML=`<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">${views.map(v=>`<div style="flex:1 1 320px;max-width:520px"><div style="background:${v[1]};color:#fff;font-weight:700;font-size:13px;padding:4px 10px;border-radius:8px 8px 0 0;display:inline-block">${v[0]}</div><img src="${v[2]}" style="display:block;width:100%;border-radius:0 8px 8px 8px;border:1px solid var(--line)"></div>`).join('')}</div><p class="small">These views are drawn from the scan. Soft, blurred areas are parts the scan did not capture.</p>`;
+    $('smsg').textContent=scanPts.length===1?'Step 2: click where the item must end up.':'Step 3: choose the item on the left and click “Check the fit”. Click the picture again to start over.';
+    if(scanPts.length===2){ const [A,B]=scanPts, band=Math.min(+$('vL').value||45,+$('vD').value||45,+$('vH').value||45);
+      $('sroute').innerHTML='<span class="spin"></span>Mapping the route';
+      jget(`/api/scan_route?id=${encodeURIComponent(id)}&x0=${A[0].toFixed(1)}&y0=${A[1].toFixed(1)}&x1=${B[0].toFixed(1)}&y1=${B[1].toFixed(1)}&band=${band}`).then(rt=>{
+        if(scanPts.length!==2||scanPts[0]!==A)return;
+        $('simg').src='data:image/jpeg;base64,'+rt.jpg; $('ssvg').innerHTML='';
+        $('sroute').innerHTML=`<div class="note" style="margin:10px 0 0"><b>Your route: about ${rt.route_m.toFixed(1)} m.</b> The orange band is the path the item will be carried along, drawn as wide as the item's narrowest side. Blue bars are doorways at their real width, and the small marks count metres from the start.<ol class="rem" style="margin:8px 0 0">${rt.steps.map(x=>`<li>${esc(x.text)}${x.at_m>0&&x.text!=='End'?` <span class="small">(${x.at_m.toFixed(1)} m from the start)</span>`:''}</li>`).join('')}</ol></div>`;
+      }).catch(e=>{$('sroute').innerHTML=`<div class="err" style="margin-top:10px">Could not map a route between these points: ${esc(e.message)}. Click the picture to choose again.</div>`}); }
+  };
+}
+$('scene').onchange=()=>{showScale(); const sc=isScan(); $('scalebtn').style.display=sc?'none':''; if(sc){$('scalestat').textContent='Measured by the phone’s depth sensor. No size step is needed.';showScanPicker()}};
+$('up').onchange=async()=>{const f=$('up').files[0]; if(!f)return;
+  $('upstat').innerHTML='<span class="spin"></span>Sending the video';
+  try{const r=await fetch('/api/upload',{method:'POST',headers:{'X-Filename':encodeURIComponent(f.name)},body:f});const j=await r.json();if(j.error)throw new Error(j.error);
+    for(;;){await new Promise(z=>setTimeout(z,2500));const s=await jget('/api/job?id='+j.job);
+      const tips=(s.notes&&s.notes.length)?'<div style="margin-top:6px;padding:8px 10px;border-left:3px solid #c98a00;background:#fff8e6;font-size:13px;line-height:1.45"><b>About this video</b><br>'+s.notes.map(esc).join('<br>')+'</div>':'';
+      if(s.state==='done'){$('upstat').innerHTML='Video processed.'+tips;await loadScenes(s.scene);break}
+      if(s.state==='error'){$('upstat').innerHTML='<span style="color:var(--no)">Could not process the video: '+esc(s.step)+'</span>';break}
+      $('upstat').innerHTML='<span class="spin"></span>'+esc(s.step)+tips}
+  }catch(e){$('upstat').innerHTML='<span style="color:var(--no)">'+esc(e.message)+'</span>'}};
+$('scalebtn').onclick=async()=>{const id=$('scene').value; if(!id)return;
+  const info=await jget('/api/scene?id='+encodeURIComponent(id)); const k=1.5; scal={id,view:0,pts:[],k,info};
+  $('vout').innerHTML=`<h2>Set the real-world size</h2>
+   <p class="hint" style="margin:0 0 10px">Find a frame showing something whose size you know, such as a door (usually 203 cm tall) or a sheet of paper. Click its two ends, then type the real length.</p>
+   <input type="range" id="fr" min="0" max="${info.views-1}" value="0" style="padding:0">
+   <div style="position:relative;display:inline-block;margin-top:10px"><img id="fimg" width="${info.width*k}" height="${info.height*k}" style="display:block;border-radius:8px;cursor:crosshair"><svg id="fsvg" width="${info.width*k}" height="${info.height*k}" style="position:absolute;left:0;top:0;pointer-events:none"></svg></div>
+   <div style="display:flex;gap:10px;align-items:end;margin-top:12px;max-width:440px"><div style="flex:1"><label style="margin-top:0">Real length (cm)</label><input id="truecm" type="number" min="1" placeholder="203"></div><button class="go" id="savescale" style="width:auto;margin:0;padding:11px 22px">Save</button></div>
+   <p class="hint" id="scalemsg"></p>`;
+  const show=()=>{$('fimg').src=`/api/frame?id=${encodeURIComponent(id)}&view=${scal.view}`;scal.pts=[];draw()};
+  const draw=()=>{$('fsvg').innerHTML=scal.pts.map(p=>`<circle cx="${p[0]*k}" cy="${p[1]*k}" r="6" fill="#F2A15E" stroke="#14213D" stroke-width="2"/>`).join('')+(scal.pts.length===2?`<line x1="${scal.pts[0][0]*k}" y1="${scal.pts[0][1]*k}" x2="${scal.pts[1][0]*k}" y2="${scal.pts[1][1]*k}" stroke="#F2A15E" stroke-width="3"/>`:'')};
+  $('fr').oninput=()=>{scal.view=+$('fr').value;show()};
+  $('fimg').onclick=e=>{const r=$('fimg').getBoundingClientRect();if(scal.pts.length>=2)scal.pts=[];scal.pts.push([(e.clientX-r.left)/k,(e.clientY-r.top)/k]);draw()};
+  $('savescale').onclick=async()=>{if(scal.pts.length<2||!(+$('truecm').value>0)){$('scalemsg').textContent='Click two points and enter the real length.';return}
+    try{const r=await jpost('/api/scale',{scene:id,view:scal.view,p1:scal.pts[0],p2:scal.pts[1],true_cm:+$('truecm').value});
+      await loadScenes(id);$('vout').innerHTML=`<div class="note"><b>Size set.</b> The video read that length as ${r.raw_cm} cm; the real length is ${r.true_cm} cm, so every size from this video is now multiplied by ${r.scale.toFixed(3)}.</div>`}
+    catch(e){$('scalemsg').innerHTML='<span style="color:var(--no)">'+esc(e.message)+'</span>'}};
+  show();
+};
+$('vgo').onclick=async()=>{const id=$('scene').value; if(!id)return; const dims=[+$('vL').value,+$('vD').value,+$('vH').value];
+  if(!dims.every(x=>x>0)){$('vout').innerHTML='<div class="err">Enter all three sizes as numbers above zero.</div>';return}
+  $('vgo').disabled=true;$('vout').innerHTML='<div class="empty"><span class="spin"></span>Building the floor map and trying the item through it. This takes up to a minute.</div>';
+  if(isScan()&&scanPts.length<2){$('vgo').disabled=false;await showScanPicker();$('smsg').innerHTML='<b style="color:var(--rust)">Click the start and the end on the map first.</b>';return}
+  try{const r=await jpost('/api/video_check',{scene:id,dims,label:$('vprod').selectedOptions[0].textContent,carriers:$('vcar').checked,kind:$('vkind').value,diag:$('vkind').value?(+$('vdiag').value||null):null,start:scanPts[0],goal:scanPts[1]});
+    const V={fits:['v-fits','✓','It fits',`We are ${pct(r.p_fit)} confident it can be moved along this route.`],no:['v-no','✕','It will not fit',r.p_fit<=0.005?'Less than a 1% chance it gets through.':`Only a ${pct(r.p_fit)} chance it gets through.`],unsure:['v-unsure','?','Too close to call',`${pct(r.p_fit)} chance it fits. Measure the tight spot by hand before you order.`],manoeuvre:['v-fits','↻','It fits with a manoeuvre',r.manoeuvre?esc(r.manoeuvre.how)+` About ${cm(r.manoeuvre.margin,false)} to spare that way, ${pct(r.manoeuvre.p_fit)} confident. Carried flat as a solid box it would not pass.`:''],bad_video:['v-unsure','!',r.is_scan?'Cannot tell from these points':'Cannot tell from this video',r.is_scan?'See the note below, then mark the route again.':'The way it was filmed does not give a map we can trust. The reasons are listed below; please film it again.']}[r.verdict];
+    $('vout').innerHTML=`<div class="verdict ${V[0]}"><div class="icon">${V[1]}</div><div><div class="big">${V[2]}</div><div class="sub">${V[3]}</div></div></div>
+     <div class="small" style="margin:-8px 0 16px">${esc(r.item)}, ${r.dims.join(' × ')} cm, along a ${r.route_m} m walk</div>
+     <div class="facts" ${r.verdict==='bad_video'?'style="opacity:.45"':''}><div class="fact"><b>${r.verdict==='bad_video'?'—':pct(r.verdict==='manoeuvre'&&r.manoeuvre?r.manoeuvre.p_fit:r.p_fit)}</b><span>${r.verdict==='bad_video'?'no confidence figure: the video cannot be judged':'confidence that it fits'}</span></div>
+       <div class="fact"><b>${cm(Math.abs(r.margin)===r.margin?r.margin:r.margin,false)}${r.capped?(r.margin>0?' or more':' or worse'):''}</b><span>room to spare ${r.limited_by==='height'?'under the lowest door head':'on every side'}, give or take ${r.doubt_cm} cm</span></div>
+       <div class="fact"><b style="font-size:17px;line-height:1.35;padding:5px 0">${r.carried_height} cm tall,<br>${r.footprint[0]} × ${r.footprint[1]} cm on the floor</b><span>best way to carry it: ${esc(r.carry)}</span></div></div>
+     ${(r.capture_warnings||[]).length?`<div class="note" style="background:var(--warn-bg)"><b style="color:var(--warn)">${r.is_scan?'Please note:':'This video may not give a reliable answer:'}</b><ul class="rem">${r.capture_warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:''}
+     ${(!r.is_scan&&!r.sections&&r.door_list&&r.door_list.length)?`<div class="note" style="margin-top:14px"><b>Measured a doorway with a tape?</b> Enter it here and every size in this video is corrected from it. This is the most reliable way to settle the size.<br><select id="cdoor" style="width:auto;margin-top:8px">${r.door_list.map(d=>`<option value="${d.at_m}">Doorway ${d.at_m.toFixed(1)} m along, read as ${Math.round(d.width)} cm</option>`).join('')}</select> <input id="ctape" type="number" style="width:110px" placeholder="tape, cm"> <button id="cgo" style="padding:7px 12px">Use it</button> <span id="cmsg" class="small"></span></div>`:''}
+     ${r.sections?`<h2 style="margin-top:20px">Section by section</h2><table><thead><tr><th>Section</th><th>Room to spare</th><th>Chance of passing</th><th>Limited by</th><th>Real-world size from</th></tr></thead><tbody>${r.sections.map(x=>`<tr class="${x.name===r.worst_section?'tight':''}"><td>${esc(x.name.replace('sec','Section '))}</td><td>${cm(x.margin,false)}${x.capped?(x.margin>0?' or more':' or worse'):''}</td><td><span class="pill ${x.p_fit>=0.9?'p-ok':x.p_fit<=0.1?'p-no':'p-warn'}">${pct(x.p_fit)}</span></td><td>${x.limited_by}</td><td class="small">${esc(x.scale_from)} (×${x.scale.toFixed(3)})</td></tr>`).join('')}</tbody></table><p class="small" style="margin-top:8px">A long video is rebuilt in overlapping sections. The verdict is for the whole route; the map and tight spot shown are from the tightest section.</p>`:''}
+     ${r.verdict==='bad_video'&&r.doorways&&r.doorways.length?`<h2 style="margin-top:22px">What can still be said: one doorway at a time</h2><p class="small">The route as a whole cannot be judged from this video, but each doorway the walk passes was checked on its own, using only what the video shows right around it. Treat these as a guide and confirm the tight ones with a tape.</p><table><thead><tr><th>Doorway</th><th>Width read</th><th>Room to spare for this item</th><th>On its own</th></tr></thead><tbody>${r.doorways.map(q=>`<tr><td>${q.section?esc(q.section.replace('sec','Part '))+', ':''}about ${q.at_m.toFixed(1)} m along</td><td>about ${q.width} cm</td><td>${q.capped?(q.margin>0?'plenty':'far too big'):q.margin.toFixed(1)+' cm'}</td><td><span class="pill ${q.call==='fits'?'p-ok':q.call==='no'?'p-no':'p-warn'}">${q.call==='fits'?'passes':q.call==='no'?'does not pass':'too close to call'}</span></td></tr>`).join('')}</tbody></table>`:''}
+     ${r.verdict==='bad_video'&&!(r.doorways&&r.doorways.length)?`<p class="small" style="margin-top:14px">No doorway could be read on its own from this video either.</p>`:''}
+     ${r.verdict!=='bad_video'&&r.walk&&r.walk.length?`<h2 style="margin-top:22px">${r.is_scan?'Your route, as you would walk it':'Your route, in your own video'}</h2><p class="small">${r.is_scan?'Eye-level views drawn from your scan':'Real frames from your video'}, in walking order. The orange strip is the path on the floor, blue marks a doorway with its width, and the box is your item standing where it is tightest. Scroll sideways; click a picture to enlarge it.</p><div style="display:flex;gap:12px;overflow-x:auto;padding:6px 2px 12px">${r.walk.map((x,i)=>`<div style="flex:0 0 250px"><img src="data:image/jpeg;base64,${x.jpg}" onclick="this.parentNode.style.flex=this.parentNode.style.flex.includes('250')?'0 0 520px':'0 0 250px'" style="width:100%;display:block;border-radius:10px;border:${x.tight?'3px solid #d29a00':'1px solid var(--line)'};cursor:zoom-in"><div style="font-size:14px;margin-top:6px"><b>${i+1}. ${esc(x.title)}</b>${x.at_m>0?` <span class="small">${x.at_m.toFixed(1)} m in</span>`:''}</div><div class="small">${esc(x.text)}</div></div>`).join('')}</div>`:''}
+     ${r.verdict==='bad_video'?'':r.walk&&r.walk.length?`<details open style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">The same route on a floor plan</summary><img src="${r.map_jpg?'data:image/jpeg;base64,'+r.map_jpg:'data:image/png;base64,'+r.map_png}" style="max-width:100%;border-radius:10px;border:1px solid var(--line)"></details>`:`<h2 style="margin-top:20px">Your route, seen from above${r.sections?' (tightest section)':''}</h2><img src="${r.map_jpg?'data:image/jpeg;base64,'+r.map_jpg:'data:image/png;base64,'+r.map_png}" style="max-width:100%;border-radius:10px;border:1px solid var(--line)">`}
+     <p class="small" style="margin-top:8px">${r.map_jpg?(r.is_scan?'Your scan':'Your home, rebuilt from the video and')+' seen from above, like a photo taken from the ceiling. The orange line is the way the item is carried from START to END, and the yellow ring marks the tightest spot on the way.':'Light = open floor at carrying height. Dark = walls, furniture or floor the camera never saw. Orange = the walked route; green = start, red = end.'}</p>
+     ${r.steps&&r.steps.length>2?`<h2 style="margin-top:22px">Along the way</h2><ol class="rem" style="font-size:15px">${r.steps.map(x=>`<li>${esc(x.text)}${x.at_m>0&&x.text!=='End'?` <span class="small">(${x.at_m.toFixed(1)} m from the start)</span>`:''}${x.tight?' <span class="pill p-warn">tightest spot</span>':''}</li>`).join('')}</ol>`:''}
+     ${!r.is_scan&&r.start_view!==undefined&&!(r.walk&&r.walk.length)?`<h2 style="margin-top:22px">Where this is in your video</h2><div style="display:flex;gap:14px;flex-wrap:wrap">${[['Start of the check',r.start_view,'#3aa35c'],[r.verdict==='fits'?'Tightest spot':'Where it gets stuck',r.spot?r.spot.view:null,'#d29a00'],['End of the check',r.end_view,'#c8372d']].filter(x=>x[1]!==null).map(x=>`<div style="width:170px"><div style="background:${x[2]};color:#fff;font-weight:700;font-size:13px;padding:4px 8px;border-radius:8px 8px 0 0">${x[0]}</div><img src="/api/frame?id=${encodeURIComponent(r.frame_scene||id)}&view=${x[1]}" style="width:170px;display:block;border-radius:0 0 8px 8px;border:1px solid var(--line)"></div>`).join('')}</div><p class="small" style="margin-top:8px">These are frames from your own video. ${r.spot&&r.spot.at_m!==undefined?'The tight spot is about '+r.spot.at_m.toFixed(1)+' m into the walk and is circled on the map.':''} If the verdict is close, that is the spot to measure by hand.${r.spot_is_door&&r.limited_by==='width'&&r.verdict!=='fits'?' <b>This spot is a doorway.</b> Taking the door off its hinges usually gains about 4 to 5 cm of width.':''}</p>`:''}
+     ${r.reference?`<h2 style="margin-top:22px">Checked against standard US home sizes</h2><div class="note" style="border-left:4px solid ${{good:'#3aa35c',fair:'#d29a00',poor:'#c8372d'}[r.reference.summary.level]}"><b>${esc(r.reference.summary.text)}</b><ul class="rem" style="margin:8px 0 0">${r.reference.scale.map(c=>`<li>${c.ok?'&#10003;':'&#9888;'} ${esc(c.text.charAt(0).toUpperCase()+c.text.slice(1))}.</li>`).join('')}${r.reference.places.map(p=>`<li>${p.level==='check'?'&#9888;':p.level==='note'?'&#8505;':'&#10003;'} ${esc(p.text)}${p.tight?' <span class="pill p-warn">tightest spot</span>':''}</li>`).join('')}</ul><div class="small" style="margin-top:8px">Reference: ${esc(r.reference.source||'the International Residential Code and standard door sizes')}. These catch a gross error in the reconstruction; they cannot confirm the last 2 to 3 cm.</div></div>`:''}
+     ${r.two_models?(r.two_models.used?`<div class="note"><b>Cross-checked with two 3D reconstructions.</b> The same frames were rebuilt in 3D by two different models. They read ${r.two_models.first>=23.9?'plenty of':r.two_models.first.toFixed(1)+' cm of'} and ${r.two_models.second>=23.9?'plenty of':r.two_models.second.toFixed(1)+' cm of'} room to spare${r.two_models.gap!==null?` (${r.two_models.gap.toFixed(1)} cm apart)`:''}. The tighter reading is used for the verdict, and the gap between them is added to the doubt.<div class="small" style="margin-top:6px">The second model is under a research licence (non-commercial); it must be replaced or licensed before this is sold as a product.</div></div>`:`<div class="note"><b>One 3D reconstruction only.</b> The second reconstruction was not used because ${esc(r.two_models.why||'it is missing')}.</div>`):''}
+     <div class="note"><b>Real-world size:</b> ${r.scale_info.method==='none'?'not set. No door was found to size the scene, so this verdict uses the video’s own guess. Override it with a length you know.':'from '+esc(r.scale_info.detail)+' (sizes multiplied by '+r.scale.toFixed(3)+').'}${(r.scale_info.warnings||[]).length?' <b>Check this:</b> '+esc(r.scale_info.warnings.join('; '))+'.':''}</div>
+     ${r.bias_cm?`<div class="note"><b>Caution margin:</b> ${r.bias_cm} cm has been taken off the room to spare. In our checks against a tape measure and a depth-sensor scan, video made openings look 2 to 3 cm roomier than they were.</div>`:''}
+     <div class="note"><b>Limits of this version:</b> the item is treated as a plain box carried one way for the whole route (upright, or with its long side tilted up), with a person at each end if that option is ticked; sofa shapes are not used; the first and last metre of the walk are not checked; stairs are not handled.</div>`}
+  catch(e){$('vout').innerHTML=`<div class="err">Could not check this item: ${esc(e.message)}</div>`}
+  $('vgo').disabled=false};
+
+async function check(path,product){
+  const r=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,product})});
+  const j=await r.json(); if(j.error) throw new Error(j.error); return j;
+}
+$('go').onclick=async()=>{
+  const product=mode==='cat'?{id:$('prod').value}:{name:'Custom item',length:+$('L').value,depth:+$('D').value,height:+$('H').value};
+  if(mode==='own'&&!(product.length>0&&product.depth>0&&product.height>0)){$('out').innerHTML='<div class="err">Enter all three sizes as numbers above zero.</div>';return}
+  $('go').disabled=true;
+  $('out').innerHTML='<div class="empty"><span class="spin"></span>Checking every point on the path. Tight turns can take up to half a minute.</div>';
+  try{render(await check($('path').value,product))}catch(e){$('out').innerHTML=`<div class="err">Could not check this item: ${esc(e.message)}</div>`}
+  $('go').disabled=false;
+};
+
+function render(r){
+  const V={fits:['v-fits','✓','It fits',`We are ${pct(r.p_fit)} confident it reaches the room.`],
+           no:['v-no','✕','It will not fit',r.p_fit<=0.005?'Less than a 1% chance it gets through.':`Only a ${pct(r.p_fit)} chance it gets through.`],
+           unsure:['v-unsure','?','Too close to call',`${pct(r.p_fit)} chance it fits. Re-measure before you order.`]}[r.verdict];
+  const capped=r.margin>=19.9;
+  const rows=r.segments.map(s=>{
+    const p=s.p===null?1:s.p, cls=p>=META.sure?'p-ok':p<=1-META.sure?'p-no':'p-warn';
+    const size=s.measures.filter(m=>/width/.test(m.name)).map(m=>m.value+' cm').join(' → ')||'';
+    return `<tr class="${s.name===r.tightest&&r.verdict!=='fits'?'tight':''}"><td>${esc(s.name)}</td><td>${s.kind==='Doorway'?'Straight gap':s.kind==='HallwayTurn'?'Turn':'Stairs'}</td><td>${size}</td><td>${cm(s.margin,s.margin>=19.9)}</td><td><span class="pill ${cls}">${pct(p)}</span></td></tr>`}).join('');
+  const rem=r.remeasure.length?`<div class="note"><b>Measure these again to settle it:</b><ol class="rem">${r.remeasure.map(m=>`<li>${esc(m.name)} <span class="small">(now ±${m.sd} cm, accounts for ${Math.round(m.share*100)}% of the doubt)</span></li>`).join('')}</ol></div>`:'';
+  const base=`<div class="note"><b>Compared with simpler checks:</b> the usual rule of thumb (item smaller than the narrowest door) says <b>${r.rule_of_thumb?'fits':'will not fit'}</b>; exact geometry with no allowance for measurement error says <b>${r.exact_no_uncertainty?'fits':'will not fit'}</b>.</div>`;
+  $('out').innerHTML=`
+   <div class="verdict ${V[0]}"><div class="icon">${V[1]}</div><div><div class="big">${V[2]}</div><div class="sub">${V[3]}</div></div></div>
+   <div class="small" style="margin:-8px 0 16px">${esc(r.item)} along “${esc(r.path)}”</div>
+   <div class="facts">
+     <div class="fact"><b>${pct(r.p_fit)}</b><span>confidence that it fits</span></div>
+     <div class="fact"><b>${cm(r.margin,capped)}</b><span>room to spare at the tightest point</span></div>
+     <div class="fact"><b style="font-size:17px;line-height:1.35;padding:5px 0">${esc(r.tightest)}</b><span>tightest point on the path</span></div>
+   </div>
+   <h2>Confidence</h2>
+   <div class="meter"><i style="left:${(r.p_fit*100).toFixed(1)}%"></i></div>
+   <div class="scale"><span>will not fit</span><span>too close to call</span><span>fits</span></div>
+   ${rem}${base}
+   <h2 style="margin-top:24px">Every point on the path</h2>
+   <table><thead><tr><th>Point</th><th>Type</th><th>Width</th><th>Room to spare</th><th>Chance of passing</th></tr></thead><tbody>${rows}</tbody></table>
+   <p class="small" style="margin-top:12px">Source: ${esc(r.source)}. “Room to spare” is how much bigger the item could be in every direction and still pass that point.</p>`;
+}
+
+let trialsDone=false;
+async function loadTrials(){
+  if(trialsDone) return; const T=META.trials;
+  if(!T.length){$('trials').innerHTML='<div class="empty">No carry trials recorded yet.</div>';return}
+  const pathFor=t=>/stairs/i.test(t.path_id)?'S02_P3_stairs_room1':/H01/.test(t.path_id)?'H01':'S02_P1_parking_room1';
+  let html='<table><thead><tr><th>Trial</th><th>Item</th><th>Route carried</th><th>Predicted</th><th>Confidence</th><th>Observed</th><th>Match</th></tr></thead><tbody>';
+  let hit=0;
+  for(const t of T){
+    let pred='', conf='', ok='';
+    try{const r=await check(pathFor(t),{id:t.product_id});
+      pred=r.verdict==='fits'?'fits':r.verdict==='no'?'will not fit':'too close to call'; conf=pct(r.p_fit);
+      const m=(r.verdict==='fits'&&t.outcome==='pass')||(r.verdict==='no'&&t.outcome==='fail'); if(m)hit++;
+      ok=r.verdict==='unsure'?'<span class="pill p-warn">not answered</span>':m?'<span class="pill p-ok">yes</span>':'<span class="pill p-no">no</span>';
+    }catch(e){pred='error'}
+    const prod=(META.products.find(p=>p.id===t.product_id)||{}).name||t.product_id;
+    html+=`<tr><td>${esc(t.trial_id)}<div class="small">${esc(t.date)}</div></td><td>${esc(prod)}</td><td>${esc(t.path_id.replace(/^S02[_ ]?/,''))}<div class="small">${esc(t.photo_file)}</div></td><td>${pred}</td><td>${conf}</td><td>${t.outcome==='pass'?'passed':'got stuck'}</td><td>${ok}</td></tr>`;
+  }
+  html+=`</tbody></table><div class="note"><b>${hit} of ${T.length} predictions matched.</b> All trials so far used one thin box that passes easily, so this shows the pipeline works end to end but does not yet test predictions near the limit. A bulky, near-limit item is the next trial.</div>`;
+  $('trials').innerHTML=html; trialsDone=true;
+}
+init();
+$('vkind').onchange=()=>{$('vdiagbox').style.display=$('vkind').value?'block':'none'};
+document.addEventListener('click',async e=>{if(e.target.id!=='cgo')return; const t=+$('ctape').value; if(!(t>0)){$('cmsg').textContent='Enter the width in centimetres.';return}
+  try{const j=await jpost('/api/confirm_door',{scene:$('scene').value,at_m:+$('cdoor').value,tape_cm:t}); if(j.error)throw new Error(j.error); $('vgo').click()}catch(x){$('cmsg').textContent=x.message}});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+path_id,method,product_id,rule_of_thumb,deterministic,margin_cm,p_fit,tightest_segment
+S02,tape,PR01,0,1,6.0,1.0,Outdoor entrance
+S02,tape,PR02,1,1,13.64,1.0,Outdoor entrance
+S02,tape,PR03,1,1,20.1,1.0,Outdoor entrance
+S02,tape,PR04,1,1,9.43,1.0,Outdoor entrance
+S02,tape,PR05,1,1,38.99,1.0,Outdoor entrance
+S02,tape,PR06,1,1,60.0,1.0,Outdoor entrance
+S02,tape,PR07,0,1,50.6,1.0,Outdoor entrance
+S02,tape,BX01,1,1,60.0,1.0,Outdoor entrance

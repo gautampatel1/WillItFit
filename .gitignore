@@ -1,0 +1,29 @@
+# data, recordings and anything filmed inside a home stay out of the repository
+data/
+_peek/
+*.npz
+*.ply
+*.mp4
+*.mov
+*.MOV
+*.MP4
+*.pt
+*.safetensors
+
+# local environment and run output
+.venv/
+__pycache__/
+.pytest_cache/
+run_*_log.txt
+run_*_out.txt
+run_git_*.txt
+pip_before_transformers.txt
+
+# academic-only statistics, not to be redistributed
+benchmark/us_home_stats.json
+
+# an old copy of the package that was left inside the package folder (November); the live code is one level up
+willitfit/willitfit/
+willitfit/benchmark/
+willitfit/tests/
+willitfit/examples/

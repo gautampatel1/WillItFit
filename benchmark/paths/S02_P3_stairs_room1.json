@@ -1,0 +1,124 @@
+{
+ "path_id": "S02",
+ "variant": "S02_P3_stairs_room1",
+ "description": "Site S02, team tape sheet 4 Dec 2026. Each taped choke point is a straight gap; the corridor into the apartment door is a right-angle turn. Stairs are treated as gaps until the landing is measured.",
+ "segments": [
+  {
+   "type": "doorway",
+   "name": "Outdoor entrance",
+   "clear_width": "Outdoor_entrance.clear_width",
+   "frame_height": "Outdoor_entrance.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "House door",
+   "clear_width": "House_door.clear_width",
+   "frame_height": "House_door.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1",
+   "clear_width": "Stairs_1.clear_width",
+   "frame_height": "Stairs_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1 obstacle 1",
+   "clear_width": "Stairs_1_obstacle_1.clear_width",
+   "frame_height": "Stairs_1_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1 obstacle 2",
+   "clear_width": "Stairs_1_obstacle_2.clear_width",
+   "frame_height": "Stairs_1_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 1 obstacle 3",
+   "clear_width": "Stairs_1_obstacle_3.clear_width",
+   "frame_height": "Stairs_1_obstacle_3.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 2",
+   "clear_width": "Stairs_2.clear_width",
+   "frame_height": "Stairs_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stairs 2 obstacle 1",
+   "clear_width": "Stairs_2_obstacle_1.clear_width",
+   "frame_height": "Stairs_2_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Stair door",
+   "clear_width": "Stair_door.clear_width",
+   "frame_height": "Stair_door.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Corridor obstacle 1",
+   "clear_width": "Corridor_obstacle_1.clear_width",
+   "frame_height": "Corridor_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Corridor obstacle 2",
+   "clear_width": "Corridor_obstacle_2.clear_width",
+   "frame_height": "Corridor_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Corridor into Door 1 (turn)",
+   "arm_in": "Corridor_obstacle_2.clear_width",
+   "arm_out": "Door_1.clear_width",
+   "clear_height": "Door_1.clear_height",
+   "into_room": true
+  },
+  {
+   "type": "doorway",
+   "name": "Door 1",
+   "clear_width": "Door_1.clear_width",
+   "frame_height": "Door_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Entrance obstacle 1",
+   "clear_width": "Entrance_obstacle_1.clear_width",
+   "frame_height": "Entrance_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Entrance obstacle 2",
+   "clear_width": "Entrance_obstacle_2.clear_width",
+   "frame_height": "Entrance_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 obstacle 1",
+   "clear_width": "Room_1_obstacle_1.clear_width",
+   "frame_height": "Room_1_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 obstacle 2",
+   "clear_width": "Room_1_obstacle_2.clear_width",
+   "frame_height": "Room_1_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 obstacle 3",
+   "clear_width": "Room_1_obstacle_3.clear_width",
+   "frame_height": "Room_1_obstacle_3.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 door",
+   "clear_width": "Room_1_door.clear_width",
+   "frame_height": "Room_1_door.clear_height"
+  }
+ ],
+ "title": "Apartment building: stairs to Room 1"
+}

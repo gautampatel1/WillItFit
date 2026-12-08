@@ -1,0 +1,85 @@
+path_id,pinch_id,kind,measure,value_cm_reading1,value_cm_reading2,value_cm_reading3,sd_cm,measured_by,instrument,date,notes
+EXAMPLE,P1,doorway,clear_width,84.1,84.4,,,demo,tape,2026-11-09,illustrative values only
+EXAMPLE,P1,doorway,frame_height,203.2,203.0,,,demo,tape,2026-11-09,illustrative values only
+EXAMPLE,P2,turn,arm_width,91.6,91.2,,,demo,tape,2026-11-09,illustrative values only
+EXAMPLE,P3,doorway,clear_width,78.6,78.9,,,demo,tape,2026-11-09,door removed; illustrative
+EXAMPLE,P3,doorway,frame_height,203.3,203.1,,,demo,tape,2026-11-09,illustrative values only
+EXAMPLE_STAIRS,P1,doorway,clear_width,84.1,84.4,,,demo,tape,2026-11-10,illustrative values only
+EXAMPLE_STAIRS,P1,doorway,frame_height,203.2,203.0,,,demo,tape,2026-11-10,illustrative values only
+EXAMPLE_STAIRS,P2,stairs,riser,19.0,19.2,,,demo,tape,2026-11-10,illustrative values only
+EXAMPLE_STAIRS,P2,stairs,tread,26.0,25.8,,,demo,tape,2026-11-10,illustrative values only
+EXAMPLE_STAIRS,P2,stairs,headroom,196.0,197.0,,,demo,tape,2026-11-10,soffit; illustrative
+EXAMPLE_STAIRS,P2,stairs,stair_width,80.5,80.0,,,demo,tape,2026-11-10,between handrails; illustrative
+H01,P1,doorway,clear_width,85.09,82.55,85.09,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,front door D1 on hinges; raw in: 33.5/32.5/33.5
+H01,P1,doorway,frame_height,203.20,203.20,,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 80.0/80.0
+H01,P1,doorway,jamb_depth,13.97,13.97,,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 5.5/5.5
+H01,P2,turn,arm_width,86.36,85.09,,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 40.0/34.0/33.5; 40.0 excluded (sheet note: taken at a wider spot)
+H01,P3,turn,arm_width,129.54,134.62,135.89,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 51.0/53.0/53.5
+H01,P4,turn,arm_width,101.60,99.06,97.79,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 40.0/39.0/38.5
+H01,P5,turn,arm_width,86.36,83.82,87.63,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 34.0/33.0/34.5
+H01,P6,doorway,clear_width,69.85,68.58,,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,"door D2 on hinges; raw in: 33.5/27.5/27.0; 33.5 excluded (sheet note: frame opening, not clear width)"
+H01,P6,doorway,frame_height,203.20,203.20,,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 80.0/80.0
+H01,P6,doorway,jamb_depth,13.97,13.97,,,project partner,"tape (inches, 0.5 in steps)",2026-11-16,raw in: 5.5/5.5
+H01,HALL,turn,ceiling_height,243.0,239.0,,,estimated from video,"video frames 040 and 044, 80 in door as ruler (NOT tape)",2026-11-22,"single-image estimate, about +/-6 cm; consistent with a standard 8 ft (243.8 cm) ceiling"
+S02,Parking_entrance_door,doorway,clear_width,91,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_entrance_door,doorway,clear_height,213,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Parking_obstacle_1,gap,clear_width,99,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_1,gap,clear_height,229,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Parking_obstacle_3,gap,clear_width,137,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_3,gap,clear_height,229,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (229 cm)
+S02,Parking_obstacle_4,gap,clear_width,122,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_4,gap,clear_height,229,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (229 cm)
+S02,Parking_obstacle_5,gap,clear_width,152,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_5,gap,clear_height,229,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (229 cm)
+S02,Parking_obstacle_6,gap,clear_width,122,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_6,gap,clear_height,229,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (229 cm)
+S02,Parking_obstacle_7,gap,clear_width,104,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_7,gap,clear_height,229,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (229 cm)
+S02,Parking_obstacle_8,gap,clear_width,130,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Parking_obstacle_8,gap,clear_height,229,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (229 cm)
+S02,Outdoor_entrance,doorway,clear_width,99,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Outdoor_entrance,doorway,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,House_door,doorway,clear_width,99,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,House_door,doorway,clear_height,239,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Stairs_1,gap,clear_width,99,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stairs_1,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Stairs_1_obstacle_1,gap,clear_width,170,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stairs_1_obstacle_1,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Stairs_1_obstacle_2,gap,clear_width,127,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stairs_1_obstacle_2,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Stairs_1_obstacle_3,gap,clear_width,122,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stairs_1_obstacle_3,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Stairs_2,gap,clear_width,99,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stairs_2,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Stairs_2_obstacle_1,gap,clear_width,102,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stairs_2_obstacle_1,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Stair_door,doorway,clear_width,89,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Stair_door,doorway,clear_height,239,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Corridor_obstacle_1,gap,clear_width,142,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Corridor_obstacle_1,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Corridor_obstacle_2,gap,clear_width,150,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Corridor_obstacle_2,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Door_1,doorway,clear_width,91,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Door_1,doorway,clear_height,203,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Entrance_obstacle_1,gap,clear_width,147,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Entrance_obstacle_1,gap,clear_height,239,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (239 cm)
+S02,Entrance_obstacle_2,gap,clear_width,104,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Entrance_obstacle_2,gap,clear_height,239,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Room_1_obstacle_1,gap,clear_width,91,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Room_1_obstacle_1,gap,clear_height,236,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Room_1_obstacle_2,gap,clear_width,137,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Room_1_obstacle_2,gap,clear_height,236,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Room_1_obstacle_3,gap,clear_width,102,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Room_1_obstacle_3,gap,clear_height,236,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Room_1_door,doorway,clear_width,91,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading; sheet says ""Door 2, same as Door 1"" - width looks assumed, not taped"
+S02,Room_1_door,doorway,clear_height,203,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Room_2_obstacle_1,gap,clear_width,130,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading; handwriting hard to read, taken as 4 ft 3 in"
+S02,Room_2_obstacle_1,gap,clear_height,236,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (236 cm)
+S02,Room_2_obstacle_3,gap,clear_width,147,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading"
+S02,Room_2_obstacle_3,gap,clear_height,236,,,5.0,assumed,none (height not recorded),2026-12-04,ASSUMED from nearest recorded height (236 cm)
+S02,Room_2_door,doorway,clear_width,91,,,0.75,team,tape (feet/inches),2026-12-04,"team sheet 4 Dec 2026; feet/inches rounded to whole cm, single reading; sheet says ""Door 2, same as Door 1"" - width looks assumed, not taped"
+S02,Room_2_door,doorway,clear_height,203,,,0.75,team,tape (feet/inches),2026-12-04,team sheet 4 Dec 2026
+S02,Stairs_step,stairs,tread,30.48,,,0.75,team,tape (feet/inches),2026-12-04,"one step, given in chat 4 Dec 2026; raw: 1 ft"
+S02,Stairs_step,stairs,stair_width,111.76,,,0.75,team,tape (feet/inches),2026-12-04,"one step, given in chat 4 Dec 2026; raw: 3 ft 8 in"
+S02,Stairs_step,stairs,riser,16.51,,,0.75,team,tape (feet/inches),2026-12-04,"one step, given in chat 4 Dec 2026; raw: 6.5 in"
+S02,Stairs_step,stairs,n_risers,9,,,,team,count,2026-12-04,"COUNT not cm: 9 steps per flight including the landing platform (8 treads + landing), given in chat 4 Dec 2026"

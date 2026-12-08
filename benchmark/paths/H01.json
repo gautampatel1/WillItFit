@@ -1,0 +1,42 @@
+{
+  "path_id": "H01",
+  "description": "Home (partner's capture, 16 Nov 2026). Route read from the video: front door -> entry gap (P2) -> living area (P3) -> turn into the hallway (P4) -> straight hallway, narrowest at P5 -> turn through door D2 (P6) into the final room. Hallway ceiling estimated from the video (not taped).",
+  "segments": [
+    {
+      "type": "doorway",
+      "name": "P1 front door",
+      "clear_width": "P1.clear_width",
+      "frame_height": "P1.frame_height"
+    },
+    {
+      "type": "turn",
+      "name": "P2-P3 entry",
+      "arm_in": "P2.arm_width",
+      "arm_out": "P3.arm_width",
+      "clear_height": "HALL.ceiling_height"
+    },
+    {
+      "type": "turn",
+      "name": "P3-P4 into hallway",
+      "arm_in": "P3.arm_width",
+      "arm_out": "P4.arm_width",
+      "clear_height": "HALL.ceiling_height"
+    },
+    {
+      "type": "doorway",
+      "name": "P5 hallway (straight)",
+      "clear_width": "P5.arm_width",
+      "frame_height": "HALL.ceiling_height"
+    },
+    {
+      "type": "turn",
+      "name": "P5 into P6 door",
+      "arm_in": "P5.arm_width",
+      "arm_out": "P6.clear_width",
+      "clear_height": "P6.frame_height",
+      "into_room": true,
+      "jamb_depth": 13.97
+    }
+  ],
+  "title": "Home 1: front door to bedroom"
+}

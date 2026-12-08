@@ -1,0 +1,221 @@
+{
+ "path_id": "S02",
+ "variant": "S02_P1_parking_room1_worstcase",
+ "description": "Same, plus a full right-angle turn assumed between every pair of consecutive choke points (upper bound on difficulty).",
+ "segments": [
+  {
+   "type": "doorway",
+   "name": "Parking entrance door",
+   "clear_width": "Parking_entrance_door.clear_width",
+   "frame_height": "Parking_entrance_door.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 1",
+   "clear_width": "Parking_obstacle_1.clear_width",
+   "frame_height": "Parking_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 3",
+   "clear_width": "Parking_obstacle_3.clear_width",
+   "frame_height": "Parking_obstacle_3.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 4",
+   "clear_width": "Parking_obstacle_4.clear_width",
+   "frame_height": "Parking_obstacle_4.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 5",
+   "clear_width": "Parking_obstacle_5.clear_width",
+   "frame_height": "Parking_obstacle_5.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 6",
+   "clear_width": "Parking_obstacle_6.clear_width",
+   "frame_height": "Parking_obstacle_6.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 7",
+   "clear_width": "Parking_obstacle_7.clear_width",
+   "frame_height": "Parking_obstacle_7.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Parking obstacle 8",
+   "clear_width": "Parking_obstacle_8.clear_width",
+   "frame_height": "Parking_obstacle_8.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Corridor obstacle 1",
+   "clear_width": "Corridor_obstacle_1.clear_width",
+   "frame_height": "Corridor_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Corridor obstacle 2",
+   "clear_width": "Corridor_obstacle_2.clear_width",
+   "frame_height": "Corridor_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Door 1",
+   "clear_width": "Door_1.clear_width",
+   "frame_height": "Door_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Entrance obstacle 1",
+   "clear_width": "Entrance_obstacle_1.clear_width",
+   "frame_height": "Entrance_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Entrance obstacle 2",
+   "clear_width": "Entrance_obstacle_2.clear_width",
+   "frame_height": "Entrance_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 obstacle 1",
+   "clear_width": "Room_1_obstacle_1.clear_width",
+   "frame_height": "Room_1_obstacle_1.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 obstacle 2",
+   "clear_width": "Room_1_obstacle_2.clear_width",
+   "frame_height": "Room_1_obstacle_2.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 obstacle 3",
+   "clear_width": "Room_1_obstacle_3.clear_width",
+   "frame_height": "Room_1_obstacle_3.clear_height"
+  },
+  {
+   "type": "doorway",
+   "name": "Room 1 door",
+   "clear_width": "Room_1_door.clear_width",
+   "frame_height": "Room_1_door.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking entrance door -> Parking obstacle 1",
+   "arm_in": "Parking_entrance_door.clear_width",
+   "arm_out": "Parking_obstacle_1.clear_width",
+   "clear_height": "Parking_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 1 -> Parking obstacle 3",
+   "arm_in": "Parking_obstacle_1.clear_width",
+   "arm_out": "Parking_obstacle_3.clear_width",
+   "clear_height": "Parking_obstacle_3.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 3 -> Parking obstacle 4",
+   "arm_in": "Parking_obstacle_3.clear_width",
+   "arm_out": "Parking_obstacle_4.clear_width",
+   "clear_height": "Parking_obstacle_4.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 4 -> Parking obstacle 5",
+   "arm_in": "Parking_obstacle_4.clear_width",
+   "arm_out": "Parking_obstacle_5.clear_width",
+   "clear_height": "Parking_obstacle_5.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 5 -> Parking obstacle 6",
+   "arm_in": "Parking_obstacle_5.clear_width",
+   "arm_out": "Parking_obstacle_6.clear_width",
+   "clear_height": "Parking_obstacle_6.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 6 -> Parking obstacle 7",
+   "arm_in": "Parking_obstacle_6.clear_width",
+   "arm_out": "Parking_obstacle_7.clear_width",
+   "clear_height": "Parking_obstacle_7.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 7 -> Parking obstacle 8",
+   "arm_in": "Parking_obstacle_7.clear_width",
+   "arm_out": "Parking_obstacle_8.clear_width",
+   "clear_height": "Parking_obstacle_8.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Parking obstacle 8 -> Corridor obstacle 1",
+   "arm_in": "Parking_obstacle_8.clear_width",
+   "arm_out": "Corridor_obstacle_1.clear_width",
+   "clear_height": "Corridor_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Corridor obstacle 1 -> Corridor obstacle 2",
+   "arm_in": "Corridor_obstacle_1.clear_width",
+   "arm_out": "Corridor_obstacle_2.clear_width",
+   "clear_height": "Corridor_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Corridor obstacle 2 -> Door 1",
+   "arm_in": "Corridor_obstacle_2.clear_width",
+   "arm_out": "Door_1.clear_width",
+   "clear_height": "Door_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Door 1 -> Entrance obstacle 1",
+   "arm_in": "Door_1.clear_width",
+   "arm_out": "Entrance_obstacle_1.clear_width",
+   "clear_height": "Entrance_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Entrance obstacle 1 -> Entrance obstacle 2",
+   "arm_in": "Entrance_obstacle_1.clear_width",
+   "arm_out": "Entrance_obstacle_2.clear_width",
+   "clear_height": "Entrance_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Entrance obstacle 2 -> Room 1 obstacle 1",
+   "arm_in": "Entrance_obstacle_2.clear_width",
+   "arm_out": "Room_1_obstacle_1.clear_width",
+   "clear_height": "Room_1_obstacle_1.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Room 1 obstacle 1 -> Room 1 obstacle 2",
+   "arm_in": "Room_1_obstacle_1.clear_width",
+   "arm_out": "Room_1_obstacle_2.clear_width",
+   "clear_height": "Room_1_obstacle_2.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Room 1 obstacle 2 -> Room 1 obstacle 3",
+   "arm_in": "Room_1_obstacle_2.clear_width",
+   "arm_out": "Room_1_obstacle_3.clear_width",
+   "clear_height": "Room_1_obstacle_3.clear_height"
+  },
+  {
+   "type": "turn",
+   "name": "Room 1 obstacle 3 -> Room 1 door",
+   "arm_in": "Room_1_obstacle_3.clear_width",
+   "arm_out": "Room_1_door.clear_width",
+   "clear_height": "Room_1_door.clear_height"
+  }
+ ]
+}

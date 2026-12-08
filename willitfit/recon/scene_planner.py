@@ -1,0 +1,440 @@
+"""Can the item be moved along the walked route? Free-space map + motion planner.
+
+No doors or turns are detected. The 3D scene is flattened into a plan-view map:
+  free     = floor that the camera actually saw, with nothing standing on it up to the
+             item's height (so a door head blocks an item carried taller than the door);
+  blocked  = walls, furniture, door frames, and anything never seen.
+The planner then asks whether the item's footprint can travel, turning as needed, from
+where the walk started to where it ended. Growing or shrinking the obstacles until the
+answer flips gives the room to spare (cm).
+
+    python -m willitfit.recon.scene_planner <scene_dir> --item L D H [--scale 1.0] [--png map.png]
+"""
+from __future__ import annotations
+import argparse, math
+import numpy as np
+from scipy import ndimage, signal
+from .clearance_profile import load, smooth
+from ..planner2d import _raster, rotate, flood
+
+
+def snap_walls(xy, hh, band=(30.0, 200.0), tol=4.0, max_lines=30, min_len=60.0, seed=0):
+    """Fit straight walls and flatten the points onto them.
+
+    Seen from above, a wall is a straight line. Reconstruction noise smears each wall into
+    a band a few centimetres thick, and the inner edge of that band eats into the free
+    space. We find the dominant lines among points at wall height (RANSAC, one line at a
+    time), keep those backed by a tall, long run of points, and move every point within
+    `tol` cm of a line onto it. Furniture and anything not on a line is left as it is.
+    Returns (xy_snapped, list of (point_on_line, direction, length_cm))."""
+    rng = np.random.default_rng(seed)
+    cand = np.where((hh > band[0]) & (hh < band[1]))[0]
+    if len(cand) < 5000: return xy, []
+    sub = cand[rng.choice(len(cand), min(len(cand), 150_000), replace=False)]
+    P = xy[sub].astype(np.float64); H = hh[sub]; alive = np.ones(len(P), bool)
+    out = xy.copy(); walls = []; need = max(400, int(0.004 * len(P)))
+    for _ in range(max_lines):
+        idx = np.where(alive)[0]
+        if len(idx) < need: break
+        best = (0, None, None)
+        for _ in range(250):
+            i, j = idx[rng.integers(len(idx), size=2)]
+            d = P[j] - P[i]; L = np.linalg.norm(d)
+            if L < 30: continue
+            d /= L; n = np.array([-d[1], d[0]])
+            k = int((np.abs((P[idx] - P[i]) @ n) < tol).sum())
+            if k > best[0]: best = (k, P[i].copy(), d.copy())
+        k, p0, d = best
+        if k < need: break
+        n = np.array([-d[1], d[0]])
+        inl = idx[np.abs((P[idx] - p0) @ n) < tol]
+        # refine the line through its inliers (total least squares)
+        c = P[inl].mean(0); _, _, vt = np.linalg.svd(P[inl] - c, full_matrices=False); d = vt[0]; n = np.array([-d[1], d[0]]); p0 = c
+        inl = idx[np.abs((P[idx] - p0) @ n) < tol]
+        t = (P[inl] - p0) @ d
+        alive[inl] = False
+        length = np.percentile(t, 98) - np.percentile(t, 2)
+        if length < min_len or np.ptp(H[inl]) < 80: continue      # too short, or not a tall surface: not a wall
+        walls.append((p0, d, float(length)))
+        # snap every point (all heights) lying within tol of this line and within its extent
+        off = (xy - p0) @ n; along = (xy - p0) @ d
+        m = (np.abs(off) < tol) & (along > np.percentile(t, 1) - 5) & (along < np.percentile(t, 99) + 5)
+        out[m] = (xy[m] - np.outer(off[m], n)).astype(out.dtype)
+    return out, walls
+
+
+def build_map(scene_dir, res=2.5, reach=250.0, scale=1.0, views=None, fit_walls=False):
+    pts, cams, up, names = load(scene_dir, stride=1, max_pts=4_000_000, views=views)
+    pts = pts * scale; cams = cams * scale
+    a = np.cross(up, [1.0, 0, 0])
+    if np.linalg.norm(a) < 0.3: a = np.cross(up, [0, 1.0, 0])
+    a /= np.linalg.norm(a); b = np.cross(up, a)
+    xy = np.stack([pts @ a, pts @ b], 1); h = pts @ up
+    cxy = smooth(np.stack([cams @ a, cams @ b], 1), 5); ch = cams @ up
+    # floor: the dense low layer under the route
+    d2 = ((xy[::20, None, :] - cxy[None, ::3, :]) ** 2).sum(-1).min(1)
+    low = h[::20][(d2 < 150 ** 2) & (h[::20] < np.median(ch) - 60)]
+    if len(low) < 50:
+        raise ValueError("the floor is not visible along this part of the walk")
+    hist, edges = np.histogram(low, bins=np.arange(low.min(), low.max() + 3, 3))
+    floor = edges[np.argmax(hist)] + 1.5
+    walls = []
+    if fit_walls:
+        xy, walls = snap_walls(xy, h - floor)
+    x0, y0 = cxy.min(0) - reach; x1, y1 = cxy.max(0) + reach
+    nx, ny = int((x1 - x0) / res) + 1, int((y1 - y0) / res) + 1
+    ix = ((xy[:, 0] - x0) / res).astype(int); iy = ((xy[:, 1] - y0) / res).astype(int)
+    ok = (ix >= 0) & (ix < nx) & (iy >= 0) & (iy < ny)
+    return dict(ix=ix[ok], iy=iy[ok], hh=h[ok] - floor, shape=(ny, nx), res=res, x0=x0, y0=y0, n_walls=len(walls),
+                basis=(a, b, up, float(floor)), scale=float(scale),
+                cam=np.stack([(cxy[:, 0] - x0) / res, (cxy[:, 1] - y0) / res], 1), cam_h=float(np.median(ch) - floor))
+
+
+def blocked_for_height(m, item_h, floor_tol=9.0, min_obst=12, low=14.0):
+    ny, nx = m["shape"]; res = m["res"]
+    fl = np.zeros((ny, nx), np.int32); ob = np.zeros((ny, nx), np.int32)
+    f = np.abs(m["hh"]) < floor_tol
+    np.add.at(fl, (m["iy"][f], m["ix"][f]), 1)
+    split = 120.0   # below: walls and furniture (dense); above: door heads and beams (thin, so a lower count)
+    o = (m["hh"] > low) & (m["hh"] < min(item_h, split))
+    np.add.at(ob, (m["iy"][o], m["ix"][o]), 1)
+    floor_seen = ndimage.binary_closing(fl > 0, iterations=int(round(10 / res)))
+    obst = ob >= min_obst
+    if item_h > split:
+        oh = np.zeros((ny, nx), np.int32)
+        o2 = (m["hh"] >= split) & (m["hh"] < item_h)
+        np.add.at(oh, (m["iy"][o2], m["ix"][o2]), 1)
+        obst |= (ob + oh >= min_obst) | (oh >= max(4, min_obst // 3))
+    if m.get("source") != "scan":       # a scan's walls are clean one-cell lines; only video maps have floaters to drop
+        obst = ndimage.binary_opening(obst, structure=np.ones((2, 2)))
+    free = floor_seen & ~obst
+    # the walker's own body passed along the route: a 30 cm wide strip is certainly open floor
+    strip = np.zeros((ny, nx), bool)
+    c = m["cam"] if m.get("source") != "scan" and m.get("cam") is not None else np.zeros((0, 2))
+    for p, q in zip(c[:-1], c[1:]):
+        for t in np.linspace(0, 1, int(np.linalg.norm(q - p)) + 2):
+            x, y = p + t * (q - p); strip[int(y), int(x)] = True
+    strip = ndimage.binary_dilation(strip, iterations=int(round(15 / res)))
+    free |= strip & ~obst
+    # around the two ends of the route the floor behind the walker was never filmed. Unfilmed is not the same
+    # as blocked: within arm's reach of each end, only things actually seen standing there count as obstacles.
+    if m.get("source") != "scan" and m.get("cam") is not None and len(c) > 1:
+        try:
+            st, go = endpoints(m); yy, xx = np.mgrid[:ny, :nx]; r2 = (END_REACH / res) ** 2
+            near_end = ((xx - st[0]) ** 2 + (yy - st[1]) ** 2 <= r2) | ((xx - go[0]) ** 2 + (yy - go[1]) ** 2 <= r2)
+            free |= near_end & ~obst
+        except Exception:
+            pass
+    return ~free
+
+
+END_REACH = 130.0        # cm around the start and the end where unfilmed floor is taken as open
+CARRIER = (45.0, 25.0)   # a person at each end of the item: shoulder width and body depth, cm
+
+
+def reachable(blocked, footprint, start, goal, res, n_theta=48, grow=0.0, radius=40.0, want_reach=False, carriers=False, grow_item=False):
+    """footprint: (w, l) in cm. grow > 0 thickens obstacles, < 0 thins them.
+    With want_reach=True returns the plan-view cells the item's centre can get to."""
+    pad = 0.0
+    if grow_item: pad = grow                 # scans: walls are thin lines, so grow or shrink the item instead of the walls
+    elif grow > 0:
+        blocked = ndimage.distance_transform_edt(~blocked) * res <= grow
+    elif grow < 0:
+        blocked = ndimage.distance_transform_edt(blocked) * res > -grow
+    w, l = sorted(footprint)
+    w, l = max(2.0, w + 2 * pad), max(2.0, l + 2 * pad)          # l is the longer side on the floor; the carriers stand at its two ends
+    polys = [np.array([[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]])]
+    ext_w, ext_l = w, l
+    if carriers:   # two people, one at each end along the direction of travel
+        cw, cd = CARRIER
+        for sgn in (1, -1):
+            polys.append(np.array([[sgn * l / 2, -cw / 2], [sgn * (l / 2 + cd), -cw / 2], [sgn * (l / 2 + cd), cw / 2], [sgn * l / 2, cw / 2]]))
+        ext_w, ext_l = max(w, cw), l + 2 * cd
+    k = int(math.ceil((math.hypot(ext_w, ext_l) / 2 + res) / res)); kx = np.arange(-k, k + 1) * res
+    obs = blocked.astype(np.float32)
+    vol = np.zeros((n_theta,) + blocked.shape, bool)
+    for i in range(n_theta):
+        th = i * math.pi / n_theta
+        K = _raster([rotate(q, th) for q in polys], kx, kx).astype(np.float32)
+        vol[i] = signal.correlate(obs, K, mode="same", method="fft") < 0.5
+    yy, xx = np.mgrid[:blocked.shape[0], :blocked.shape[1]]
+    disk = lambda c: (xx - c[0]) ** 2 + (yy - c[1]) ** 2 <= (radius / res) ** 2  # noqa: E731
+    seeds = vol & disk(start)[None]
+    if not seeds.any(): return np.zeros(blocked.shape, bool) if want_reach else False
+    reach = flood(vol, seeds)
+    if want_reach: return reach.any(0)
+    return bool((reach & disk(goal)[None]).any())
+
+
+def tight_spot(m, footprint, up_dim, grow, n_theta=48, near=30.0):
+    """Where on the walked route the item stops once obstacles are grown by `grow` cm.
+    Returns dict(view, x, y) in map cells, or None if it reaches the goal."""
+    blocked = blocked_for_height(m, up_dim + 3.0)
+    start, goal = endpoints(m)
+    reach = reachable(blocked, footprint, start, goal, m["res"], n_theta, grow=grow, want_reach=True, carriers=m.get("carriers", False), grow_item=m.get("source") == "scan", radius=m.get("radius", 40.0))
+    if not reach.any():
+        c = m["cam"]; i0 = int(np.argmin(np.linalg.norm(c - start, axis=1)))
+        return dict(view=i0, x=float(start[0]), y=float(start[1]), at_m=1.0, at_start=True)
+    near_reach = ndimage.binary_dilation(reach, iterations=int(round(near / m["res"])))
+    c = m["cam"]; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))] * m["res"]
+    i0 = int(np.argmin(np.linalg.norm(c - start, axis=1))); i1 = int(np.argmin(np.linalg.norm(c - goal, axis=1)))
+    for i in range(i0, i1 + 1):
+        x, y = int(round(c[i][0])), int(round(c[i][1]))
+        if not near_reach[y, x]:
+            return dict(view=i, x=float(c[i][0]), y=float(c[i][1]), at_m=float(d[i] / 100))
+    return None
+
+
+def side_margin(m, foot, up_dim, lo=-12.0, hi=24.0, tol=1.0, n_theta=48):
+    start, goal = endpoints(m); blocked = blocked_for_height(m, up_dim)
+    ok = lambda g: reachable(blocked, foot, start, goal, m["res"], n_theta, grow=g, carriers=m.get("carriers", False), grow_item=m.get("source") == "scan", radius=m.get("radius", 40.0))  # noqa: E731
+    if not ok(lo): return lo
+    if ok(hi): return hi
+    a, b = lo, hi
+    while b - a > tol:
+        mid = (a + b) / 2
+        a, b = (mid, b) if ok(mid) else (a, mid)
+    return a
+
+
+def head_margin(m, foot, up_dim, lo=-20.0, hi=30.0, tol=1.5, n_theta=36):
+    """How much taller the item could be and still pass under every door head and beam."""
+    start, goal = endpoints(m)
+    ok = lambda dv: reachable(blocked_for_height(m, up_dim + dv), foot, start, goal, m["res"], n_theta, carriers=m.get("carriers", False), grow_item=m.get("source") == "scan", radius=m.get("radius", 40.0))  # noqa: E731
+    if not ok(lo): return lo
+    if ok(hi): return hi
+    a, b = lo, hi
+    while b - a > tol:
+        mid = (a + b) / 2
+        a, b = (mid, b) if ok(mid) else (a, mid)
+    return a
+
+
+def carry_options(dims, tilts=(30.0, 45.0, 60.0)):
+    """Ways of carrying a box, each as ((across, along), height) of the space it sweeps.
+    Three upright ways, then the longest side tilted up at an angle with either of the
+    other two sides across. A tilted box is treated as filling its whole bounding box,
+    which is slightly pessimistic. The carry stays the same for the whole route."""
+    L, D, H = dims
+    out = [((D, L), H), ((H, L), D), ((D, H), L)]
+    A, (B1, B2) = max(dims), sorted(dims)[:2]
+    for across, thick in ((B2, B1), (B1, B2)):
+        for t in tilts:
+            r = math.radians(t)
+            out.append(((across, round(A * math.cos(r) + thick * math.sin(r), 1)), round(A * math.sin(r) + thick * math.cos(r), 1)))
+    return out
+
+
+def describe_carry(dims, foot, up_dim):
+    for k, (f, u) in enumerate(carry_options(dims)):
+        if tuple(f) == tuple(foot) and u == up_dim:
+            if k < 3: return ["flat, as it normally stands", "on its side", "stood on end"][k] if dims[0] >= dims[2] else "upright"
+            return f"long side tilted up about {(30, 45, 60)[(k - 3) % 3]} degrees"
+    return "upright"
+
+
+def room_to_spare(m, dims, lo=-12.0, hi=24.0, tol=1.0, n_theta=48):
+    """Best over the three ways of standing the box. Returns (margin_cm, (footprint, height))."""
+    best = (-1e9, None)
+    start, goal = endpoints(m)
+    for foot, up_dim in carry_options(dims):
+        if best[0] >= hi: break
+        blocked = blocked_for_height(m, up_dim)
+        ok = lambda g: reachable(blocked, foot, start, goal, m["res"], n_theta, grow=g, carriers=m.get("carriers", False), grow_item=m.get("source") == "scan", radius=m.get("radius", 40.0))  # noqa: E731
+        if not ok(lo): mg = lo
+        elif ok(hi): mg = hi
+        else:
+            a, b = lo, hi
+            while b - a > tol:
+                mid = (a + b) / 2
+                a, b = (mid, b) if ok(mid) else (a, mid)
+            mg = a
+        if mg > best[0]: best = (mg, (foot, up_dim))
+    return best
+
+
+def _simplify(P, tol):
+    """A path with the detail smaller than `tol` removed (Ramer-Douglas-Peucker)."""
+    P = np.asarray(P, float)
+    if len(P) < 3: return P
+    a, b = P[0], P[-1]; ab = b - a; L = np.linalg.norm(ab)
+    d = np.linalg.norm(P - a, axis=1) if L < 1e-9 else np.abs(ab[0] * (P[:, 1] - a[1]) - ab[1] * (P[:, 0] - a[0])) / L
+    i = int(np.argmax(d))
+    if d[i] <= tol: return np.array([a, b])
+    return np.vstack([_simplify(P[:i + 1], tol)[:-1], _simplify(P[i:], tol)])
+
+
+def capture_warnings(m):
+    """Plain-language problems with how the video was filmed (empty list = fine)."""
+    out = []; res = m["res"]; c = m["cam"]
+    step = np.linalg.norm(np.diff(c, axis=0), axis=1) * res; d = np.r_[0, np.cumsum(step)]
+    if d[-1] < 250: out.append(f"The walk is only {d[-1] / 100:.1f} m long. Start two metres before the first door and end two metres inside the room.")
+    # going back over the same ground: the camera LEFT a place (went more than 1.5 m away) and later came back to
+    # within half a metre of it. Standing still or swaying on the spot (waiting for a door to open) is not that.
+    back = 0
+    for i in range(len(c)):
+        dist = np.linalg.norm(c[:i] - c[i], axis=1) * res if i else np.zeros(0)
+        near = np.where(dist < 50)[0]
+        if len(near) and (dist[near[0]:] > 150).any(): back += 1
+    # total turning, measured on the shape of the walk: the route with every wiggle smaller than half a metre
+    # straightened out, so shuffling about while a door is opened does not count as turning
+    simp = _simplify(c * res, 50.0); turning = 0.0
+    if len(simp) >= 3:
+        v = np.diff(simp, axis=0); ang = np.unwrap(np.arctan2(v[:, 1], v[:, 0])); turning = float(np.degrees(np.abs(np.diff(ang)).sum()))
+    if back / len(c) > 0.08 or turning > 450: out.append("The walk goes back over the same ground. Film one steady pass in one direction, or walls can appear twice.")
+    if step.max() > 150: out.append("The camera jumps more than 1.5 m between frames in places. Walk more slowly.")
+    # was the floor in view along the route?
+    ny, nx = m["shape"]; fl = np.zeros((ny, nx), bool)
+    f = np.abs(m["hh"]) < 9; fl[m["iy"][f], m["ix"][f]] = True
+    fl = ndimage.binary_dilation(fl, iterations=int(round(20 / res)))
+    seen = np.mean([fl[int(round(y)), int(round(x))] for x, y in c])
+    if seen < 0.7: out.append("The floor is out of view for much of the walk. Tilt the phone slightly down.")
+    if not 80 <= m["cam_h"] <= 190: out.append(f"The phone height comes out at {m['cam_h']:.0f} cm, so the size of the scene may be wrong.")
+    return out
+
+
+def _free_width(blocked, p, n, res, max_cm=400.0):
+    """Open distance through point p (cells) along direction n, in cm."""
+    w = 0
+    for sgn in (1, -1):
+        k = 0
+        while k * res < max_cm:
+            q = p + sgn * n * (k + 1); x, y = int(round(q[0])), int(round(q[1]))
+            if not (0 <= x < blocked.shape[1] and 0 <= y < blocked.shape[0]) or blocked[y, x]: break
+            k += 1
+        w += k
+    return w * res
+
+
+def _hit(blocked, q):
+    x, y = int(round(q[0])), int(round(q[1]))
+    return not (0 <= x < blocked.shape[1] and 0 <= y < blocked.shape[0]) or bool(blocked[y, x])
+
+
+def landmarks(m, route=None):
+    """Things an ordinary person can recognise: doorways (something overhead at door height
+    across open floor), and along the route the turns and the corridors.
+    Returns a list of dicts: kind, x, y (cells), text, and at_m for those on the route."""
+    ny, nx = m["shape"]; res = m["res"]; out = []
+    blocked = blocked_for_height(m, 100.0)
+    oh = np.full((ny, nx), np.inf); sel = m["hh"] > 150
+    np.minimum.at(oh, (m["iy"][sel], m["ix"][sel]), m["hh"][sel])
+    head = (oh >= 185) & (oh <= 220)
+    head = ndimage.binary_dilation(head, iterations=1) & ~blocked
+    lab, n = ndimage.label(head, structure=np.ones((3, 3)))
+    doors = []
+    for i in range(1, n + 1):
+        ys, xs = np.where(lab == i)
+        if len(xs) < 8: continue
+        P = np.stack([xs, ys], 1).astype(float); c = P.mean(0)
+        _, sv, vt = np.linalg.svd(P - c, full_matrices=False); d = vt[0]
+        t = (P - c) @ d; length = (t.max() - t.min()) * res; thick = (np.abs((P - c) @ vt[1]).max() * 2 + 1) * res
+        if not (45 <= length <= 160) or thick > 45: continue
+        cx, cy = int(round(c[0])), int(round(c[1]))
+        if blocked[cy, cx]: continue
+        w = _free_width(blocked, c, d, res)
+        if not 50 <= w <= 150: continue
+        doors.append(dict(kind="doorway", x=float(c[0]), y=float(c[1]), width=float(w), dir=[float(d[0]), float(d[1])], text=f"DOORWAY  about {w:.0f} cm"))
+    if route is not None and len(route) > 3:
+        r = np.asarray(route, float); seg = np.linalg.norm(np.diff(r, axis=0), axis=1) * res; s = np.r_[0, np.cumsum(seg)]
+        for d_ in doors:                       # where along the route is each doorway (if the route passes it)
+            dv = r - [d_["x"], d_["y"]]; ax = np.array(d_["dir"]); along = dv @ ax; across = np.abs(dv[:, 0] * ax[1] - dv[:, 1] * ax[0])
+            inside = np.abs(along) * res <= d_["width"] / 2 + 12            # between the two jambs (with a little slack)
+            if inside.any():
+                j = int(np.where(inside)[0][np.argmin(across[inside])])
+                if across[j] * res < 45: d_["at_m"] = float(s[j] / 100)     # and passing through the door plane
+        # turns: heading change of more than 50 degrees within about 1.5 m of route
+        def heading(a, b):
+            if a < 0 or b > s[-1]: return None
+            i0, i1 = min(int(np.searchsorted(s, a)), len(r) - 1), min(int(np.searchsorted(s, b)), len(r) - 1)
+            v = r[i1] - r[i0]; n_ = np.linalg.norm(v)
+            return None if n_ * res < 25 else v / n_
+        last = -1e9
+        for i in range(len(r)):
+            if s[i] - last < 180: continue
+            hin, hout = heading(s[i] - 110, s[i] - 15), heading(s[i] + 15, s[i] + 110)
+            if hin is None or hout is None: continue
+            ang = np.degrees(np.arccos(np.clip(hin @ hout, -1, 1)))
+            if ang >= 50:
+                side = "left" if (hin[0] * hout[1] - hin[1] * hout[0]) < 0 else "right"
+                out.append(dict(kind="turn", x=float(r[i][0]), y=float(r[i][1]), at_m=float(s[i] / 100), text=f"TURN {side.upper()}")); last = s[i]
+        # corridors: stretches of at least 2 m where the open width across the route stays under 160 cm
+        widths = []
+        for i in range(len(r)):
+            j0, j1 = max(0, i - 2), min(len(r) - 1, i + 2); t = r[j1] - r[j0]; n_ = np.linalg.norm(t)
+            widths.append(_free_width(blocked, r[i], np.array([-t[1], t[0]]) / n_, res) if n_ > 0 else np.inf)
+        widths = np.array(widths)
+        # doorways found from the walls, not the head: a short place where the open width drops well below
+        # the width a metre or two before and after it. This catches frames and openings with no standard head.
+        fin = np.where(np.isfinite(widths), widths, 400.0)
+        for i in range(len(r)):
+            if not (50 <= fin[i] <= 125): continue
+            a0 = (s >= s[i] - 220) & (s <= s[i] - 70); b0 = (s >= s[i] + 70) & (s <= s[i] + 220); near = np.abs(s - s[i]) <= 45
+            if a0.sum() < 2 or b0.sum() < 2: continue
+            if fin[i] > fin[near].min() + 1e-6: continue                                   # only the narrowest point of the pinch
+            if min(np.median(fin[a0]), np.median(fin[b0])) < fin[i] + 25: continue           # must open up by 25 cm on both sides
+            if any(abs(q.get("at_m", -99) * 100 - s[i]) < 110 for q in doors): continue     # the head-based finder already has it
+            j0, j1 = max(0, i - 2), min(len(r) - 1, i + 2); t = r[j1] - r[j0]; n_ = np.linalg.norm(t)
+            if n_ == 0: continue
+            nrm = np.array([-t[1], t[0]]) / n_
+            # centre the mark between the two walls
+            k1 = k2 = 0
+            while k1 * res < 400 and not _hit(blocked, r[i] + nrm * (k1 + 1)): k1 += 1
+            while k2 * res < 400 and not _hit(blocked, r[i] - nrm * (k2 + 1)): k2 += 1
+            cpt = r[i] + nrm * (k1 - k2) / 2.0
+            doors.append(dict(kind="doorway", x=float(cpt[0]), y=float(cpt[1]), width=float(fin[i]), dir=[float(nrm[0]), float(nrm[1])], at_m=float(s[i] / 100),
+                              by="walls", text=f"NARROW POINT  about {fin[i]:.0f} cm"))
+        narrow = widths < 160; i = 0
+        while i < len(r):
+            if narrow[i]:
+                j = i
+                while j + 1 < len(r) and narrow[j + 1]: j += 1
+                if s[j] - s[i] >= 200:
+                    k = (i + j) // 2
+                    out.append(dict(kind="corridor", x=float(r[k][0]), y=float(r[k][1]), at_m=float(s[k] / 100), length_m=float((s[j] - s[i]) / 100),
+                                    width=float(np.median(widths[i:j + 1])), i0=int(i), i1=int(j), text=f"CORRIDOR  about {np.median(widths[i:j + 1]):.0f} cm wide"))
+                i = j + 1
+            else: i += 1
+    return doors + out
+
+
+def endpoints(m, inset=100.0):
+    """Start and goal: the points one metre in from each end of the walked route
+    (the floor behind the walker at the very start and end is never seen)."""
+    if m.get("endpoints") is not None: return m["endpoints"]
+    c = m["cam"]; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))] * m["res"]
+    i0 = int(np.searchsorted(d, min(inset, d[-1] * 0.2))); i1 = int(np.searchsorted(d, max(d[-1] - inset, d[-1] * 0.8)))
+    return c[i0], c[min(i1, len(c) - 1)]
+
+
+def save_png(m, blocked, path, spot=None):
+    import cv2
+    img = np.where(blocked, 40, 235).astype(np.uint8); img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    c = m["cam"].astype(int)
+    for p, q in zip(c[:-1], c[1:]): cv2.line(img, tuple(p), tuple(q), (30, 120, 240), 2)
+    st, go = endpoints(m)
+    cv2.circle(img, tuple(st.astype(int)), 6, (60, 170, 60), -1); cv2.circle(img, tuple(go.astype(int)), 6, (40, 40, 200), -1)
+    if spot: cv2.circle(img, (int(spot["x"]), int(spot["y"])), 14, (0, 200, 255), 3)
+    ys, xs = np.where(~blocked); pad = 20
+    img = img[max(0, ys.min() - pad):ys.max() + pad, max(0, xs.min() - pad):xs.max() + pad]
+    cv2.imwrite(path, cv2.resize(img, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("scene_dir"); ap.add_argument("--item", nargs=3, type=float, required=True, metavar=("L", "D", "H"))
+    ap.add_argument("--scale", type=float, default=1.0); ap.add_argument("--sigma", type=float, default=3.0)
+    ap.add_argument("--png")
+    a = ap.parse_args()
+    from scipy.stats import norm
+    m = build_map(a.scene_dir, scale=a.scale)
+    mg, how = room_to_spare(m, a.item)
+    p = float(norm.cdf(mg / a.sigma))
+    verdict = "FITS" if p >= 0.9 else "WILL NOT FIT" if p <= 0.1 else "TOO CLOSE TO CALL"
+    foot, upd = how
+    print(f"{a.item[0]:.0f} x {a.item[1]:.0f} x {a.item[2]:.0f} cm -> {verdict} (confidence {p:.0%}, room to spare {mg:+.1f} cm; best carried {upd:.0f} cm tall, footprint {foot[0]:.0f} x {foot[1]:.0f})")
+    if a.png: save_png(m, blocked_for_height(m, upd + 3.0), a.png)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,20 @@
+{
+  "path_id": "EXAMPLE",
+  "description": "Illustrative apartment: front door, then a 36 in hallway turning into a 32 in bedroom door taken off its hinges",
+  "segments": [
+    {
+      "type": "doorway",
+      "name": "front door",
+      "clear_width": "P1.clear_width",
+      "frame_height": "P1.frame_height"
+    },
+    {
+      "type": "turn",
+      "name": "hall into bedroom",
+      "arm_in": "P2.arm_width",
+      "arm_out": "P3.clear_width",
+      "clear_height": "P3.frame_height",
+      "into_room": true
+    }
+  ]
+}
