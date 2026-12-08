@@ -26,7 +26,7 @@ struct CaptureView: View {
                 HStack {
                     Label(recorder.trackingText, systemImage: "location.viewfinder")
                     Spacer()
-                    Text(recorder.hasDepthSensor ? "Depth sensor on" : "No depth sensor")
+                    Text((recorder.hasDepthSensor ? "Depth on" : "No depth") + " · " + recorder.cameraName + " camera")
                 }
                 .font(.footnote.weight(.semibold)).padding(10).background(.black.opacity(0.55)).foregroundStyle(.white).clipShape(RoundedRectangle(cornerRadius: 10))
                 Spacer()

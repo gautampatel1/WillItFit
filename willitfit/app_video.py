@@ -369,7 +369,8 @@ def check(sid: str, dims, label="Item", carriers=True, scale_override=None, kind
                 elif walls_ok and pm > 0.1 and verdict == "no": verdict = "unsure"; p = pm
         except Exception:
             man = None
-    if _unreliable(cw): verdict = "bad_video"
+    phone = (d / "capture.json").exists()      # filmed in the phone app: depth is measured, so a stretch of unseen floor is a caution, not a reason to give up
+    if _unreliable([w for w in cw if not (phone and "floor is out of view" in w)]): verdict = "bad_video"
     doorways = None
     if verdict == "bad_video":
         try: doorways = _doorways(m, dims, label or "Item")

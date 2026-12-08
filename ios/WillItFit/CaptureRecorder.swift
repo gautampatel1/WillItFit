@@ -1,4 +1,5 @@
 import ARKit
+import AVFoundation
 import CoreImage
 import UIKit
 
@@ -30,13 +31,28 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
         return d
     }
 
-    func startSession() {
+    /// Which camera is in use: "ultra-wide" (0.5x, sees far more of the floor and walls) or "wide" (1x).
+    @Published var cameraName = "wide"
+    private var triedUltraWide = false
+    private var framesSeen = 0
+    private var depthFramesSeen = 0
+    private var formatNotes: [String] = []
+
+    func startSession(preferUltraWide: Bool = true) {
         let config = ARWorldTrackingConfiguration()
         config.planeDetection = [.horizontal, .vertical]
         if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
             config.frameSemantics.insert(.sceneDepth)
             hasDepthSensor = true
         }
+        formatNotes = ARWorldTrackingConfiguration.supportedVideoFormats.map {
+            "\($0.captureDeviceType.rawValue) \(Int($0.imageResolution.width))x\(Int($0.imageResolution.height)) \($0.framesPerSecond)fps"
+        }
+        cameraName = "wide"
+        if preferUltraWide, let uw = ARWorldTrackingConfiguration.supportedVideoFormats.first(where: { $0.captureDeviceType == .builtInUltraWideCamera }) {
+            config.videoFormat = uw; cameraName = "ultra-wide"; triedUltraWide = true
+        }
+        framesSeen = 0; depthFramesSeen = 0
         session.delegate = self
         session.run(config, options: [.resetTracking, .removeExistingAnchors])
     }
@@ -67,6 +83,8 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
                 "device": model,
                 "system": UIDevice.current.systemVersion,
                 "has_depth": depth,
+                "camera": self.cameraName,
+                "camera_formats_offered": self.formatNotes,
                 "frames_per_second": self.framesPerSecond,
                 "units": "metres; camera poses are ARKit camera-to-world, row by row; intrinsics row by row for the saved picture size",
                 "product": productCopy,
@@ -96,13 +114,21 @@ final class CaptureRecorder: NSObject, ObservableObject, ARSessionDelegate {
             @unknown default: trackingText = "Limited"
             }
         }
+        framesSeen += 1
+        if frame.sceneDepth != nil { depthFramesSeen += 1 }
+        if cameraName == "ultra-wide", hasDepthSensor, !isRecording, framesSeen == 45, depthFramesSeen == 0 {
+            startSession(preferUltraWide: false)          // this phone gives no depth with the ultra-wide camera: go back to the normal one
+            hint = "Using the normal camera, because depth is not available on the wide one."
+            return
+        }
         guard isRecording, let dir = captureDir else { return }
         let t = frame.timestamp
         let pos = simd_float3(cam.transform.columns.3.x, cam.transform.columns.3.y, cam.transform.columns.3.z)
         if let lp = lastPosition, lastTime > 0, t > lastTime {
             let step = simd_distance(pos, lp); let speed = step / Float(t - lastTime)
             metresWalked += step
-            let lookingUp = cam.eulerAngles.x > 0.25            // tilted well above level: the floor is leaving the picture
+            let forward = simd_float3(-cam.transform.columns.2.x, -cam.transform.columns.2.y, -cam.transform.columns.2.z)
+            let lookingUp = forward.y > -0.12                    // not tilted down by at least about 7 degrees: the floor is leaving the picture
             if case .limited = cam.trackingState { hint = "Hold still for a moment: \(trackingText.lowercased())." }
             else if speed > 1.1 { hint = "Slow down." }
             else if lookingUp { hint = "Tilt the phone down a little so the floor is in view." }
