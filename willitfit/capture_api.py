@@ -54,6 +54,11 @@ def _work(cid, product=None):
                "doorways": c.get("door_list") or [], "warnings": c.get("capture_warnings") or [], "pictures": pics, "map": "map.jpg" if (d / "map.jpg").exists() else None,
                "item": {"name": item, "width_cm": dims[0], "depth_cm": dims[1], "height_cm": dims[2]}, "walked_m": info.get("walked_m"), "frames": info.get("frames")}
         (d / "result.json").write_text(json.dumps(res, indent=1)); _say(cid, state="done", step="Done")
+        try:          # after the answer is out: compare the phone's own 3D model with the depth map, for our own testing (mesh_check.json)
+            from .recon import mesh_scene
+            mesh_scene.compare(d, dims)
+        except Exception:
+            (d / "mesh_check_error.txt").write_text(traceback.format_exc())
     except Exception as e:
         (d / "error.txt").write_text(traceback.format_exc()); _say(cid, state="error", step=f"{type(e).__name__}: {e}")
     finally:

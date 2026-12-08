@@ -46,27 +46,34 @@ def upright(img, K, T_cv, k):
     return np.ascontiguousarray(np.rot90(img, k)), K2, T2
 
 
-def carve(pts, val, own, sees, Ks, Ts, far_m=1.3, votes=2, step=2):
+def carve(pts, val, own, sees, Ks, Ts, far_m=1.3, votes=2, step=2, cell_m=0.025):
     """Remove points that later or earlier frames looked straight through. Depth measured from far away is noisy and
-    smears into doorways; a frame taken close by that sees a surface BEHIND such a point proves the point is not there.
-    Only points measured from further than far_m are questioned. Returns the share of points removed, in percent."""
+    smears into doorways, and a door leaf pushed open during the walk is recorded at every angle it passed through;
+    a frame that sees a surface BEHIND such a point proves the point is not there (any more).
+    Only points measured from further than far_m are questioned. They are grouped into 2.5 cm cells first, so each
+    spot is tested once, not once per pixel. Returns the share of points removed, in percent."""
     N = len(pts); H, W = val[0].shape; before = sum(int(v.sum()) for v in val); gone = 0
     idx = [np.nonzero(val[i] & (own[i] > far_m)) for i in range(N)]
     X = np.concatenate([pts[i][idx[i]] for i in range(N)]).astype(np.float32); src = np.concatenate([np.full(len(idx[i][0]), i, np.int32) for i in range(N)])
     if len(X) == 0: return 0.0
-    hits = np.zeros(len(X), np.uint8)
+    q = np.floor(X / cell_m).astype(np.int64); q -= q.min(0); span = q.max(0) + 1
+    key = (q[:, 0] * span[1] + q[:, 1]) * span[2] + q[:, 2]
+    uk, inv = np.unique(key, return_inverse=True); n = len(uk)
+    cnt = np.bincount(inv, minlength=n).astype(np.float32); C = np.stack([np.bincount(inv, X[:, a], n) for a in range(3)], 1).astype(np.float32) / cnt[:, None]
+    first = np.full(n, N, np.int32); last = np.full(n, -1, np.int32); np.minimum.at(first, inv, src); np.maximum.at(last, inv, src)
+    hits = np.zeros(n, np.uint8)
     for j in range(0, N, step):
         R = Ts[j][:3, :3].astype(np.float32); t = Ts[j][:3, 3].astype(np.float32); K = Ks[j]
-        c = (X - t) @ R; z = c[:, 2]; front = (z > 0.3) & (np.abs(src - j) > 3)
-        u = np.full(len(X), -1, np.int32); v = np.full(len(X), -1, np.int32)
-        u[front] = np.round(K[0, 0] * c[front, 0] / z[front] + K[0, 2]).astype(np.int32); v[front] = np.round(K[1, 1] * c[front, 1] / z[front] + K[1, 2]).astype(np.int32)
-        inside = front & (u >= 0) & (u < W) & (v >= 0) & (v < H)
-        d = np.zeros(len(X), np.float32); ok = np.zeros(len(X), bool)
-        d[inside] = own[j][v[inside], u[inside]]; ok[inside] = sees[j][v[inside], u[inside]]
-        hits += (ok & (z < d - np.maximum(0.10, 0.06 * d))).astype(np.uint8)          # this frame saw a surface clearly further away along the same line of sight
-    kill = hits >= votes; pos = 0
+        cand = np.nonzero((j < first - 3) | (j > last + 3))[0]          # frames that recorded the spot themselves do not vote on it
+        if len(cand) == 0: continue
+        c = (C[cand] - t) @ R; z = c[:, 2]; front = z > 0.3; cand = cand[front]; c = c[front]; z = z[front]
+        u = np.round(K[0, 0] * c[:, 0] / z + K[0, 2]).astype(np.int32); v = np.round(K[1, 1] * c[:, 1] / z + K[1, 2]).astype(np.int32)
+        inside = (u >= 0) & (u < W) & (v >= 0) & (v < H); cand = cand[inside]; u = u[inside]; v = v[inside]; z = z[inside]
+        d = own[j][v, u]; ok = sees[j][v, u]
+        hits[cand[ok & (z < d - np.maximum(0.10, 0.06 * d))]] += 1          # this frame saw a surface clearly further away along the same line of sight
+    kill = (hits >= votes)[inv]; pos = 0
     for i in range(N):
-        n = len(idx[i][0]); kk = kill[pos:pos + n]; pos += n
+        m = len(idx[i][0]); kk = kill[pos:pos + m]; pos += m
         if kk.any(): val[i][idx[i][0][kk], idx[i][1][kk]] = False; gone += int(kk.sum())
     return round(gone / max(1, before) * 100, 1)
 

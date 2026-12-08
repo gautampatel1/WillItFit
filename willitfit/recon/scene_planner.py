@@ -65,6 +65,7 @@ def snap_walls(xy, hh, band=(30.0, 200.0), tol=4.0, max_lines=30, min_len=60.0, 
 
 
 SWEEP_BAND = (20.0, 120.0)   # cm above the floor: a depth ray passing here shows the space is empty at carrying height
+PHONE_REACH = 160.0          # cm of map kept either side of the walk for phone captures
 SWEEP_MIN = 3                # rays through a cell before it counts as seen empty
 
 
@@ -74,8 +75,9 @@ def _swept(scene_dir, a, b, up, floor, x0, y0, nx, ny, res, scale, views=None, e
     is enough to know the way is clear, and anything standing in the way still shows up as points. None for videos."""
     f = Path(scene_dir) / "scene.npz"
     if not (Path(scene_dir) / "capture.json").exists() or not f.exists(): return None
-    z = np.load(f)
-    if "see" not in z.files: return None
+    from .clearance_profile import scene_arrays
+    z = scene_arrays(scene_dir)
+    if "see" not in z: return None
     P = z["pts3d"]; S = z["see"]; C = z["poses"][:, :3, 3]; cnt = np.zeros((ny, nx), np.int32)
     ts = np.arange(30.0, 450.0, step, dtype=np.float32)
     for i in (range(len(P)) if views is None else views):
@@ -91,6 +93,7 @@ def _swept(scene_dir, a, b, up, floor, x0, y0, nx, ny, res, scale, views=None, e
 
 def build_map(scene_dir, res=2.5, reach=250.0, scale=1.0, views=None, fit_walls=False):
     pts, cams, up, names = load(scene_dir, stride=1, max_pts=4_000_000, views=views)
+    if (Path(scene_dir) / "capture.json").exists(): reach = min(reach, PHONE_REACH)      # phone depth is only used close by, so a wide border is empty map that slows every step
     pts = pts * scale; cams = cams * scale
     a = np.cross(up, [1.0, 0, 0])
     if np.linalg.norm(a) < 0.3: a = np.cross(up, [0, 1.0, 0])

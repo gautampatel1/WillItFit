@@ -12,9 +12,21 @@ import argparse, json, os
 import numpy as np
 
 
+_ARR = {}
+
+
+def scene_arrays(scene_dir, keys=("pts3d", "valid", "poses", "names", "see")):
+    """The big arrays of a scene, unpacked once and kept: unpacking scene.npz takes several seconds and one check
+    asks for it many times. Only the most recent scene is kept, and a rebuilt file is read again."""
+    f = os.path.join(scene_dir, "scene.npz"); key = (os.path.abspath(f), os.path.getmtime(f))
+    if key not in _ARR:
+        z = np.load(f, allow_pickle=True); _ARR.clear(); _ARR[key] = {k: z[k] for k in keys if k in z.files}
+    return _ARR[key]
+
+
 def load(scene_dir, stride=2, max_pts=1_500_000, seed=0, views=None):
     """views: optional list of frame indices whose points to use (the route always uses every camera)."""
-    s = np.load(os.path.join(scene_dir, "scene.npz"), allow_pickle=True)
+    s = scene_arrays(scene_dir)
     P, V, poses = s["pts3d"], s["valid"], s["poses"]
     if views is not None: P, V = P[views], V[views]
     pts = P[:, ::stride, ::stride][V[:, ::stride, ::stride]].astype(np.float32)
