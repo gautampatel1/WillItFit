@@ -53,6 +53,7 @@ struct HomeView: View {
     private var route: SavedCapture? { store.captures.first { $0.id == pickedRoute } }
     private var result: FitResult? { (item != nil && route != nil) ? store.result(route: pickedRoute, item: pickedItem) : nil }
     private var busy: Bool { uploader.busy.contains(pickedRoute) }
+    private var firstTime: Bool { store.lib.items.isEmpty && store.captures.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -64,6 +65,8 @@ struct HomeView: View {
                         Button { tab = 3 } label: { Image(systemName: "person.crop.circle").font(.title2).foregroundStyle(Brand.teal).frame(width: 44, height: 44) }
                             .accessibilityLabel("Account and settings")
                     }
+
+                    if firstTime { HowItWorks() }
 
                     // the item: pick one you have, add a new one, or start from a common one
                     VStack(alignment: .leading, spacing: 10) {
@@ -113,46 +116,33 @@ struct HomeView: View {
                         .padding(.horizontal, -20)
                     }
 
-                    // the route: pick one you filmed, or film a new one
+                    // the route: filming is the heart of the app, so it gets the big card; routes already filmed sit under it
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("Which way does it go?").font(Face.heading).foregroundStyle(Brand.ink)
-                            Spacer()
-                            Button { filming = true } label: { Label("Film", systemImage: "video.fill").font(.subheadline.weight(.semibold)) }
-                                .tint(Brand.teal).frame(minHeight: 44).accessibilityLabel("Film a new route")
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(store.captures) { c in
-                                    Button { withAnimation(.easeOut(duration: 0.15)) { pickedRoute = c.id } } label: {
-                                        ChoiceTile(selected: pickedRoute == c.id, width: 168) {
-                                            Image(systemName: "figure.walk").font(.subheadline).foregroundStyle(Brand.teal).frame(height: 22)
-                                            Text(store.routeName(c.id)).font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink).lineLimit(2).multilineTextAlignment(.leading)
-                                            if let it = item, let r = store.result(route: c.id, item: it.id) {
-                                                Label(r.headline, systemImage: Brand.symbol(r.verdict)).font(.caption.weight(.semibold)).foregroundStyle(Brand.colour(r.verdict)).lineLimit(1)
-                                            } else {
-                                                Text(store.placeName(store.lib.routes[c.id]?.placeId) ?? "No place set").font(.caption).foregroundStyle(Brand.soft).lineLimit(1)
+                        Text("Which way does it go?").font(Face.heading).foregroundStyle(Brand.ink)
+                        FilmCard(hasRoutes: !store.captures.isEmpty) { filming = true }
+                        if !store.captures.isEmpty {
+                            Text("Or use a route you already filmed").font(.subheadline).foregroundStyle(Brand.soft).padding(.top, 4)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(store.captures) { c in
+                                        Button { withAnimation(.easeOut(duration: 0.15)) { pickedRoute = c.id } } label: {
+                                            ChoiceTile(selected: pickedRoute == c.id, width: 168, minHeight: 84) {
+                                                Text(store.routeName(c.id)).font(.subheadline.weight(.semibold)).foregroundStyle(Brand.ink).lineLimit(2).multilineTextAlignment(.leading).padding(.trailing, 22)
+                                                if let it = item, let r = store.result(route: c.id, item: it.id) {
+                                                    Label(r.headline, systemImage: Brand.symbol(r.verdict)).font(.caption.weight(.semibold)).foregroundStyle(Brand.colour(r.verdict)).lineLimit(1)
+                                                } else {
+                                                    Text(store.placeName(store.lib.routes[c.id]?.placeId) ?? "No place set").font(.caption).foregroundStyle(Brand.soft).lineLimit(1)
+                                                }
                                             }
                                         }
+                                        .buttonStyle(.plain)
+                                        .accessibilityAddTraits(pickedRoute == c.id ? .isSelected : [])
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(pickedRoute == c.id ? .isSelected : [])
                                 }
-                                Button { filming = true } label: {
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Image(systemName: "video.fill").font(.title3).foregroundStyle(Brand.teal).frame(height: 22)
-                                        Text("Film a new route").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.teal).multilineTextAlignment(.leading)
-                                        Text("Walk the way in once").font(.caption).foregroundStyle(Brand.soft)
-                                    }
-                                    .padding(12).frame(width: 168, alignment: .leading).frame(minHeight: 104, alignment: .topLeading)
-                                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Brand.teal.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
+                                .padding(.horizontal, 20).padding(.vertical, 2)
                             }
-                            .padding(.horizontal, 20).padding(.vertical, 2)
+                            .padding(.horizontal, -20)
                         }
-                        .padding(.horizontal, -20)
                     }
 
                     // the action
@@ -188,19 +178,35 @@ struct HomeView: View {
                     }
 
                     // worth knowing before buying
-                    VStack(alignment: .leading, spacing: 4) {
-                        if let it = item {
-                            if let p = it.price, p > 0 {
-                                Text("If it does not fit, the usual restocking fee on a $\(Int(p.rounded())) item is $\(Int((p * Advice.feeLow).rounded())) to $\(Int((p * Advice.feeHigh).rounded())).").font(.footnote).foregroundStyle(Brand.soft)
-                            } else {
-                                Button("Add the price to see what a failed delivery could cost") { editItem = it }.font(.footnote.weight(.semibold)).tint(Brand.teal).frame(minHeight: 44, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Good to know").font(Face.heading).foregroundStyle(Brand.ink)
+                        Panel(padding: 0) {
+                            if let lim = Advice.routeLimit(store.lib.results, route: pickedRoute) {
+                                InfoRow(icon: "arrow.left.and.right", title: "Narrowest point on this route", detail: "\(unit.text(lim.0)), at the \(lim.1.lowercased()). Shop for things slimmer than this.", chevron: false)
+                                Rectangle().fill(Brand.line).frame(height: 1)
                             }
+                            if let it = item {
+                                Button { editItem = it } label: {
+                                    if let p = it.price, p > 0 {
+                                        InfoRow(icon: "dollarsign.circle", title: "If it does not fit", detail: "The usual restocking fee on a $\(Int(p.rounded())) item is $\(Int((p * Advice.feeLow).rounded())) to $\(Int((p * Advice.feeHigh).rounded())).")
+                                    } else {
+                                        InfoRow(icon: "dollarsign.circle", title: "What could a failed delivery cost?", detail: "Add the price of \(it.title) to see the usual restocking fee.")
+                                    }
+                                }
+                                .buttonStyle(.plain)
+                                Rectangle().fill(Brand.line).frame(height: 1)
+                            }
+                            NavigationLink { TipsView() } label: { InfoRow(icon: "lightbulb", title: "Movers' tips for tight doors", detail: "Seven ways to gain room when it is close.") }.buttonStyle(.plain)
                         }
-                        NavigationLink { TipsView() } label: { Text("Movers' tips for tight doors").font(.footnote.weight(.semibold)).foregroundStyle(Brand.teal).frame(minHeight: 44, alignment: .leading) }
                     }
+
+                    if !firstTime { HowItWorks() }
                 }
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
             }
+            #if DEBUG
+            .defaultScrollAnchor(UserDefaults.standard.bool(forKey: "homeBottom") ? .bottom : .top)          // for our own preview script
+            #endif
             .background(Brand.page)
             .toolbar(.hidden, for: .navigationBar)
             .sensoryFeedback(.success, trigger: result?.detail)
@@ -232,10 +238,11 @@ struct HomeView: View {
 struct ChoiceTile<Content: View>: View {
     let selected: Bool
     var width: CGFloat = 132
+    var minHeight: CGFloat = 104
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 6) { content }
-            .padding(12).frame(width: width, alignment: .leading).frame(minHeight: 104, alignment: .topLeading)
+            .padding(12).frame(width: width, alignment: .leading).frame(minHeight: minHeight, alignment: .topLeading)
             .background(Brand.surface).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? Brand.orange : Brand.line, lineWidth: selected ? 2 : 1))
             .overlay(alignment: .topTrailing) {

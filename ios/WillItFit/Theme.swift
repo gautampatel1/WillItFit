@@ -24,6 +24,8 @@ enum Brand {
     static let orangePressed = dyn(0xDB6E10, 0xF58220)
     static let onOrange = dyn(0x0F3B43, 0x0D1517)      // text on orange
     static let onTeal = dyn(0xFFFFFF, 0x0D1517)
+    static let film = dyn(0x17606B, 0x1D5660)          // the filming card: a filled teal panel in both modes
+    static let filmInk = Color(red: 0.06, green: 0.23, blue: 0.26)
     static let orangeFixed = Color(red: 0.96, green: 0.51, blue: 0.13)
     // kept for older screens
     static let card = surface
