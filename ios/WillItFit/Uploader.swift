@@ -95,20 +95,29 @@ final class Uploader: ObservableObject {
     /// Where the answer is worked out: on this phone (the default) or on a computer running the WillItFit program.
     nonisolated static var onPhone: Bool { UserDefaults.standard.string(forKey: "engine") != "computer" }
 
+    /// A short record of the last check done on this phone (Documents/last_check.txt), for finding out what went wrong.
+    nonisolated static func note(_ line: String, fresh: Bool = false) {
+        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("last_check.txt")
+        let old = fresh ? "" : ((try? String(contentsOf: u, encoding: .utf8)) ?? "")
+        try? (old + line + "\n").write(to: u, atomically: true, encoding: .utf8)
+    }
+
     /// The whole check on this phone: no computer, no network. The pictures are drawn here too.
     private func checkOnPhone(item: Item, route: SavedCapture, store: Store, ticket: Ticket) async -> FitResult? {
         let name = route.id; status[name] = "Reading the walk · \(item.title)"
         let dims = [item.w, item.d, item.h]; let title = item.title; let itemId = item.id; let dir = route.url
         let out = ResultPics.dir(name)
         let work = Task.detached(priority: .userInitiated) { () -> Result<FitResult, EngineError> in
-            let engine = FitEngine()
-            engine.progress = { step in Task { @MainActor [weak self] in self?.status[name] = step + " · " + title } }
+            let engine = FitEngine(); let t0 = Date()
+            Self.note("start \(name) \(title) \(dims)", fresh: true)
+            engine.progress = { step in Self.note(String(format: "%.1f s  %@", Date().timeIntervalSince(t0), step)); Task { @MainActor [weak self] in self?.status[name] = step + " · " + title } }
             do {
                 var o = try engine.check(dir: dir, dims: dims, name: title, itemId: itemId)
                 let w = FitPictures.write(o, captureDir: dir, folder: out, tag: itemId); o.answer.pictures = w.pics; o.answer.map = w.map
+                Self.note(String(format: "%.1f s  done: %@, %.1f cm, %d pictures", Date().timeIntervalSince(t0), o.answer.verdict, o.answer.room_to_spare_cm ?? 0, w.pics.count))
                 let data = try JSONEncoder().encode(o.answer)
                 return .success(try JSONDecoder().decode(FitResult.self, from: data))
-            } catch let e as EngineError { return .failure(e) } catch { return .failure(.unreadable(error.localizedDescription)) }
+            } catch let e as EngineError { Self.note("failed: \(e.description)"); return .failure(e) } catch { Self.note("failed: \(error)"); return .failure(.unreadable(error.localizedDescription)) }
         }
         switch await work.value {
         case .success(let r):
