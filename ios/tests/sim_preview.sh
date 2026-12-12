@@ -20,6 +20,10 @@ xcrun simctl launch $SIM $BID -tab 0 -showHowTo 1 > /dev/null; sleep 5
 xcrun simctl io $SIM screenshot $OUT/style.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
 xcrun simctl launch $SIM $BID -tab 0 -homeBottom 1 -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 5
 xcrun simctl io $SIM screenshot $OUT/home_bottom.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
+for P in pickItem pickRoute; do
+  xcrun simctl launch $SIM $BID -tab 0 -$P 1 -pickedItem a1 -pickedRoute cap_20261208_011758 > /dev/null; sleep 5
+  xcrun simctl io $SIM screenshot $OUT/$P.png > /dev/null 2>&1; xcrun simctl terminate $SIM $BID
+done
 # the shareable picture, made from a real answer held by the WillItFit program on this Mac (if it is running)
 /opt/anaconda3/bin/python - "$DOC/library.json" <<'PY'
 import json, sys, urllib.request
