@@ -107,13 +107,14 @@ final class Uploader: ObservableObject {
         let name = route.id; status[name] = "Reading the walk · \(item.title)"
         let dims = [item.w, item.d, item.h]; let title = item.title; let itemId = item.id; let dir = route.url
         let out = ResultPics.dir(name)
+        let unit = LengthUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "cm") ?? .cm          // sizes written on the pictures follow the person's setting
         let work = Task.detached(priority: .userInitiated) { () -> Result<FitResult, EngineError> in
             let engine = FitEngine(); let t0 = Date()
             Self.note("start \(name) \(title) \(dims)", fresh: true)
             engine.progress = { step in Self.note(String(format: "%.1f s  %@", Date().timeIntervalSince(t0), step)); Task { @MainActor [weak self] in self?.status[name] = step + " · " + title } }
             do {
                 var o = try engine.check(dir: dir, dims: dims, name: title, itemId: itemId)
-                let w = FitPictures.write(o, captureDir: dir, folder: out, tag: itemId); o.answer.pictures = w.pics; o.answer.map = w.map
+                let w = FitPictures.write(o, captureDir: dir, folder: out, tag: itemId, fmt: { unit.text($0.rounded()) }); o.answer.pictures = w.pics; o.answer.map = w.map
                 Self.note(String(format: "%.1f s  done: %@, %.1f cm, %d pictures", Date().timeIntervalSince(t0), o.answer.verdict, o.answer.room_to_spare_cm ?? 0, w.pics.count))
                 let data = try JSONEncoder().encode(o.answer)
                 return .success(try JSONDecoder().decode(FitResult.self, from: data))

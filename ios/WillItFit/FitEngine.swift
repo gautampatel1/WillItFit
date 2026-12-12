@@ -68,6 +68,12 @@ struct EngineOutput {
     var narrow: [Narrow]
     var spotIndex: Int?            // the camera position nearest the tightest place
     var start: Int, end: Int
+    var frames: [EngineFrame] = []          // kept for the pictures: colours for the view from above, depth to tell what hides what
+    var path: [(Float, Float)] = []         // the walk as it is shown: the same way through without the walker's sway (cells, every 10 cm)
+    var foot: (Float, Float) = (0, 0)       // the item as it is carried: floor size and height, cm
+    var upDim: Float = 0
+    var margin: Float = 0
+    var itemName = ""
 }
 
 struct EnginePic: Codable { var name: String; var tight: Bool; var title: String }
@@ -529,6 +535,37 @@ final class FitEngine {
         return out.sorted { $0.at < $1.at }
     }
 
+    /// The walk as it is SHOWN: long wobbles pulled straight wherever a straight line keeps at least the room the walker had,
+    /// then the corners rounded. Measurements never use this line; they use the real walk.
+    func displayPath(_ m: FitMap, _ b: [Bool], clear: Float = 25, hop: Float = 300) -> [(Float, Float)] {
+        let r = m.cam, n = r.count; if n < 4 { return r }
+        let dt = distanceSq(b, m.nx, m.ny)
+        func room(_ p: (Float, Float)) -> Float { let x = min(max(Int(p.0.rounded()), 0), m.nx - 1), y = min(max(Int(p.1.rounded()), 0), m.ny - 1); return dt[y * m.nx + x].squareRoot() * m.res }
+        let own = r.map(room); var keep = [0]; var i = 0
+        while i < n - 1 {
+            var j = i + 1; var k = n - 1
+            while k > i + 1 {
+                if m.dist[k] - m.dist[i] <= hop {
+                    let steps = max(2, Int(hypot(r[k].0 - r[i].0, r[k].1 - r[i].1) * m.res / 5)); var least = Float.infinity
+                    for q in 0..<steps { let t = Float(q) / Float(steps - 1); least = min(least, room((r[i].0 + (r[k].0 - r[i].0) * t, r[i].1 + (r[k].1 - r[i].1) * t))) }
+                    if least >= min(clear, own[i...k].min()!) - 1e-4 { j = k; break }
+                }
+                k -= 1
+            }
+            keep.append(j); i = j
+        }
+        let q = keep.map { r[$0] }; var sq: [Float] = [0]
+        for a in 1..<q.count { sq.append(sq[a - 1] + hypot(q[a].0 - q[a - 1].0, q[a].1 - q[a - 1].1) * m.res) }
+        var P: [(Float, Float)] = []; var t: Float = 0; var seg = 0
+        while t <= sq.last! + 1e-4 {
+            while seg < q.count - 2 && sq[seg + 1] < t { seg += 1 }
+            let span = max(sq[seg + 1] - sq[seg], 1e-4), f = min(max((t - sq[seg]) / span, 0), 1)
+            P.append((q[seg].0 + (q[seg + 1].0 - q[seg].0) * f, q[seg].1 + (q[seg + 1].1 - q[seg].1) * f)); t += 10
+        }
+        for _ in 0..<2 { P = (0..<P.count).map { c in var x: Float = 0, y: Float = 0; for d in -2...2 { let e = P[min(max(c + d, 0), P.count - 1)]; x += e.0; y += e.1 }; return (x / 5, y / 5) } }
+        return P
+    }
+
     /// Places where the walk turns by 50 degrees or more: (cm along the walk, "left" or "right").
     func turns(_ m: FitMap) -> [(Float, String)] {
         let n = m.cam.count; var out: [(Float, String)] = []; var last: Float = -1e9
@@ -561,7 +598,6 @@ final class FitEngine {
         carve(&frames)
         progress("Building the map")
         let m = try buildMap(frames)
-        frames.removeAll()
         let dims = dIn.map { Float($0) }
         progress("Carrying the item along the route")
         var best: (Float, Int) = (-1e9, 0); let opts = carryOptions(dims)
@@ -644,7 +680,9 @@ final class FitEngine {
                                confidence_pct: verdict == "bad_video" ? nil : (p * 100).rounded(), carry: describeCarry(dims, best.1), steps: steps, pictures: [], map: nil, warnings: warnings,
                                item: EngineItem(id: itemId, name: name, width_cm: dIn[0], depth_cm: dIn[1], height_cm: dIn[2]), route_m: r1(total),
                                seconds: (Date().timeIntervalSince(t0) * 10).rounded() / 10)
-        return EngineOutput(answer: ans, map: m, blocked: bShow, obstacle: obstacleShown, narrow: narrow, spotIndex: spotIndex, start: i0, end: i1)
+        var out = EngineOutput(answer: ans, map: m, blocked: bShow, obstacle: obstacleShown, narrow: narrow, spotIndex: spotIndex, start: i0, end: i1)
+        out.frames = frames; out.path = displayPath(m, blocked(m, itemH: 100)); out.foot = foot; out.upDim = upDim; out.margin = mg; out.itemName = name
+        return out
     }
 }
 
