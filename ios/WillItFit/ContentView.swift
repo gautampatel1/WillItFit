@@ -68,22 +68,27 @@ struct HomeView: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Will it fit?").font(Face.hero).foregroundStyle(Brand.ink)
-                        Text("Choose what you are moving and the way in.").font(.body).foregroundStyle(Brand.soft)
+                        Text("Tell us what you are moving and the way it has to go.").font(.body).foregroundStyle(Brand.soft)
                     }
 
                     // the two choices, as one panel
                     Panel(padding: 0) {
                         Button { if store.lib.items.isEmpty { addingItem = true } else { choosingItem = true } } label: {
-                            ChoiceRow(title: item?.title ?? (store.lib.items.isEmpty ? "Add what you are moving" : "Choose an item"),
+                            ChoiceRow(role: "Moving", title: item?.title ?? (store.lib.items.isEmpty ? "Add what you are moving" : "Choose an item"),
                                       detail: item.map { $0.sizeText(unit) } ?? "A sofa, a fridge, a dresser, anything", chosen: item != nil) {
                                 if let it = item { Thumb(item: it, side: 44) }
                                 else { Image(systemName: "shippingbox.fill").font(.title3).foregroundStyle(Brand.orange).frame(width: 44, height: 44).background(Brand.orange.opacity(0.14)).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)) }
                             }
                         }
                         .buttonStyle(.plain)
+                        // the item travels along the route: a dotted line joins the two, where a divider would be
                         Rectangle().fill(Brand.line).frame(height: 1).padding(.leading, 72)
+                            .overlay(alignment: .leading) {
+                                VStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in Circle().fill(Brand.orange).frame(width: 4, height: 4) } }
+                                    .frame(width: 44).padding(.leading, 14).accessibilityHidden(true)
+                            }
                         Button { if store.captures.isEmpty { filming = true } else { choosingRoute = true } } label: {
-                            ChoiceRow(title: route.map { store.routeName($0.id) } ?? (store.captures.isEmpty ? "Film the way in" : "Choose a route"),
+                            ChoiceRow(role: "Through", title: route.map { store.routeName($0.id) } ?? (store.captures.isEmpty ? "Film the way in" : "Choose a route"),
                                       detail: route.map { store.placeName(store.lib.routes[$0.id]?.placeId) ?? "No place set" } ?? "Open every door and walk it once", chosen: route != nil) {
                                 Image(systemName: route == nil && store.captures.isEmpty ? "video.fill" : "figure.walk").font(.title3).foregroundStyle(Brand.teal)
                                     .frame(width: 44, height: 44).background(Brand.tealSoft).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -156,6 +161,7 @@ struct HomeView: View {
 
 /// One of the two choices on the home screen: a picture, what is chosen, and a way to change it.
 struct ChoiceRow<Lead: View>: View {
+    let role: String          // "Moving" or "Through": read with the title, the two rows make one sentence
     let title: String
     let detail: String
     let chosen: Bool
@@ -164,13 +170,14 @@ struct ChoiceRow<Lead: View>: View {
         HStack(spacing: 14) {
             lead.accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
+                Text(role).font(.footnote.weight(.semibold)).foregroundStyle(Brand.soft)
                 Text(title).font(.body.weight(.semibold)).foregroundStyle(chosen ? Brand.ink : Brand.teal).multilineTextAlignment(.leading)
                 Text(detail).font(.subheadline).foregroundStyle(Brand.soft).multilineTextAlignment(.leading)
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Brand.soft)
         }
-        .padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: 68).contentShape(Rectangle())
+        .padding(.horizontal, 14).padding(.vertical, 14).frame(minHeight: 80).contentShape(Rectangle())
         .accessibilityElement(children: .combine).accessibilityHint(chosen ? "Opens your choices" : "")
     }
 }
