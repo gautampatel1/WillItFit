@@ -58,6 +58,7 @@ final class Uploader: ObservableObject {
         defer { UIApplication.shared.endBackgroundTask(extra) }
         let ticket = Ticket(id: Store.newId(), route: name, routeName: store.routeName(name), itemId: item.id, itemName: item.title, notify: store.lib.account?.notifyResults ?? true)
         guard item.hasSize else { status[name] = "Enter the item's size first"; return nil }
+        if Self.onPhone { return await checkOnPhone(item: item, route: route, store: store, ticket: ticket) }
         if store.lib.routes[name]?.uploaded != true {
             guard await upload(route, server: server) else { return nil }
             store.lib.routes[name]?.uploaded = true
@@ -89,6 +90,33 @@ final class Uploader: ObservableObject {
             }
         }
         status[name] = "Still working after several minutes. Try again."; return nil
+    }
+
+    /// Where the answer is worked out: on this phone (the default) or on a computer running the WillItFit program.
+    nonisolated static var onPhone: Bool { UserDefaults.standard.string(forKey: "engine") != "computer" }
+
+    /// The whole check on this phone: no computer, no network. The pictures are drawn here too.
+    private func checkOnPhone(item: Item, route: SavedCapture, store: Store, ticket: Ticket) async -> FitResult? {
+        let name = route.id; status[name] = "Reading the walk · \(item.title)"
+        let dims = [item.w, item.d, item.h]; let title = item.title; let itemId = item.id; let dir = route.url
+        let out = ResultPics.dir(name)
+        let work = Task.detached(priority: .userInitiated) { () -> Result<FitResult, EngineError> in
+            let engine = FitEngine()
+            engine.progress = { step in Task { @MainActor [weak self] in self?.status[name] = step + " · " + title } }
+            do {
+                var o = try engine.check(dir: dir, dims: dims, name: title, itemId: itemId)
+                let w = FitPictures.write(o, captureDir: dir, folder: out, tag: itemId); o.answer.pictures = w.pics; o.answer.map = w.map
+                let data = try JSONEncoder().encode(o.answer)
+                return .success(try JSONDecoder().decode(FitResult.self, from: data))
+            } catch let e as EngineError { return .failure(e) } catch { return .failure(.unreadable(error.localizedDescription)) }
+        }
+        switch await work.value {
+        case .success(let r):
+            store.record(r, ticket: ticket); status[name] = nil
+            if ticket.notify, UIApplication.shared.applicationState != .active { Notifier.answerReady(item: ticket.itemName, route: ticket.routeName, headline: r.headline) }
+            return r
+        case .failure(let e): status[name] = e.description; return nil
+        }
     }
 
     /// Every item along one route, one after another.

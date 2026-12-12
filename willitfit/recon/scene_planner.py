@@ -388,7 +388,7 @@ def landmarks(m, route=None):
             if hin is None or hout is None: continue
             ang = np.degrees(np.arccos(np.clip(hin @ hout, -1, 1)))
             if ang >= 50:
-                side = "left" if (hin[0] * hout[1] - hin[1] * hout[0]) < 0 else "right"
+                side = "left" if ((hin[0] * hout[1] - hin[1] * hout[0]) < 0) != (m.get("swept") is not None) else "right"          # phone walks are mapped mirrored to videos (checked against the photos, 12 Dec)
                 out.append(dict(kind="turn", x=float(r[i][0]), y=float(r[i][1]), at_m=float(s[i] / 100), text=f"TURN {side.upper()}")); last = s[i]
         # corridors: stretches of at least 2 m where the open width across the route stays under 160 cm
         widths = []

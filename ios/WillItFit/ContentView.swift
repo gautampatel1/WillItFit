@@ -395,6 +395,7 @@ struct MoreView: View {
     @EnvironmentObject var store: Store
     @AppStorage("unit") private var unit = LengthUnit.cm
     @AppStorage("server") private var server = "http://Gautams-MacBook-Pro.local:8000"
+    @AppStorage("engine") private var engine = "phone"
     @State private var measuring = false
     @State private var last: Double?
 
@@ -420,14 +421,18 @@ struct MoreView: View {
                 } header: { Text("Tools") }
                 Section {
                     Picker("Show sizes in", selection: $unit) { ForEach(LengthUnit.allCases) { Text($0.name).tag($0) } }
-                    LabeledContent("Computer") {
-                        TextField("http://192.168.1.10:8000", text: $server).multilineTextAlignment(.trailing).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Picker("Work out the answer", selection: $engine) { Text("On this phone").tag("phone"); Text("On a computer").tag("computer") }
+                    if engine == "computer" {
+                        LabeledContent("Computer") {
+                            TextField("http://192.168.1.10:8000", text: $server).multilineTextAlignment(.trailing).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
                     }
-                } header: { Text("Settings") } footer: { Text("For now the filmed route is worked out on your own computer, on the same Wi-Fi as this phone.") }
+                } header: { Text("Settings") } footer: { Text(engine == "computer" ? "The filmed route is sent to a computer running the WillItFit program on the same Wi-Fi, and the answer comes back from there." : "Everything is worked out on this phone. Nothing you film leaves it, and no internet is needed.") }
                 Section {
                     LabeledContent("Version", value: AppInfo.version)
                     LabeledContent("Build", value: AppInfo.build)
                     LabeledContent("Recording format", value: "willitfit-capture-2")
+                    LabeledContent("Answers worked out", value: engine == "computer" ? "On a computer" : "On this phone")
                     LabeledContent("Depth sensor on this iPhone", value: AppInfo.hasDepth ? "Yes" : "No")
                     LabeledContent("iOS", value: UIDevice.current.systemVersion)
                     NavigationLink { StyleGuideView() } label: { Text("How WillItFit looks") }
