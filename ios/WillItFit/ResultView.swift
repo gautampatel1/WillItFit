@@ -101,6 +101,9 @@ struct ResultView: View {
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 28)
         }
         .background(Brand.page)
+        #if DEBUG
+        .defaultScrollAnchor({ switch UserDefaults.standard.string(forKey: "resultAt") { case "bottom": return .bottom; case "middle": return .center; default: return .top } }())          // for our own screenshot script
+        #endif
         .navigationTitle("Result").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .primaryAction) { if let u = shareURL { ShareLink(item: u, message: Text(ShareCard.summary(result, itemName: itemName, routeName: routeName, unit: unit))) } } }
         .task { shareURL = await ShareCard.make(result, itemName: itemName.isEmpty ? (result.item?.name ?? "Item") : itemName, routeName: routeName, unit: unit, server: server, walk: walk) }

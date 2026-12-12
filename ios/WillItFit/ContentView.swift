@@ -2,6 +2,9 @@ import ARKit
 import SwiftUI
 
 struct ContentView: View {
+    #if DEBUG
+    @State private var debugOpen = UserDefaults.standard.string(forKey: "open") ?? ""
+    #endif
     @StateObject private var store = Store()
     @StateObject private var uploader = Uploader()
     @AppStorage("tab") private var tab = 0
@@ -21,6 +24,9 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { store.mergePending() } }
         .onReceive(NotificationCenter.default.publisher(for: .answerArrived)) { _ in store.mergePending() }
         #if DEBUG
+        .sheet(isPresented: Binding(get: { !debugOpen.isEmpty }, set: { if !$0 { debugOpen = "" } })) {          // for our own screenshot script: open one screen directly
+            DebugScreen(name: debugOpen).environmentObject(store).environmentObject(uploader)
+        }
         .task {          // for our own preview script: save the shareable picture of the newest answer next to the library
             if UserDefaults.standard.bool(forKey: "shareTest"), let e = store.lib.history.first,
                let u = await ShareCard.make(e.result, itemName: e.itemName, routeName: e.routeName, unit: .cm, server: UserDefaults.standard.string(forKey: "server") ?? "", walk: e.routeId) {
@@ -544,3 +550,23 @@ struct HowToView: View {
         .navigationTitle("How to use WillItFit").navigationBarTitleDisplayMode(.inline)
     }
 }
+
+#if DEBUG
+/// One screen opened straight from a launch argument (-open name), for the screenshot script.
+struct DebugScreen: View {
+    let name: String
+    @EnvironmentObject var store: Store
+    var body: some View {
+        switch name {
+        case "itemEditor": ItemEditor(item: store.lib.items.first ?? Item()) { _ in }
+        case "newItem": ItemEditor(item: Item()) { _ in }
+        case "place": NavigationStack { PlaceDetail(placeId: store.lib.places.first?.id ?? "") }
+        case "truck": NavigationStack { TruckView() }
+        case "account": NavigationStack { AccountView() }
+        case "tips": NavigationStack { TipsView() }
+        case "howto": NavigationStack { HowToView() }
+        default: Text(name)
+        }
+    }
+}
+#endif
